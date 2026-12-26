@@ -2,7 +2,7 @@
 
 Use this skill when you need to record, check, or explain one AI or agent run.
 
-The Python distribution is `runproof-tape`. The import package is `runproof`. The command is `runproof`. Software version is `0.1.1`. Spec version is `0.1.0`.
+The Python distribution is `runproof-tape`. The import package is `runproof`. The command is `runproof`. Software version is `0.1.2`. Spec version is `0.1.0`.
 
 ## Fetch
 
@@ -14,10 +14,10 @@ The Python distribution is `runproof-tape`. The import package is `runproof`. Th
 ## Install
 
 ```bash
-python -m pip install "runproof-tape @ git+https://github.com/apsarthsumit/runproof.git"
+python -m pip install runproof-tape
 ```
 
-After the package is published: `python -m pip install runproof-tape`.
+From a GitHub checkout: `python -m pip install "runproof-tape @ git+https://github.com/apsarthsumit/runproof.git"`.
 
 ## Rules
 

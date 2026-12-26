@@ -1,6 +1,6 @@
 [project]
 name = "runproof-tape"
-version = "0.1.1"
+version = "0.1.2"
 description = "Portable records of AI and agent runs: what was sent, what ran, and what it cost."
 readme = "README.md"
 license = { text = "Apache-2.0" }

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Runproof is a draft open specification for portable AI run records, plus a Python recorder, Python and TypeScript checkers, replay, and viewer. Spec version is `0.1.0`. Software version is `0.1.1`. The PyPI distribution is `runproof-tape`.
+Runproof is a draft open specification for portable AI run records, plus a Python recorder, Python and TypeScript checkers, replay, and viewer. Spec version is `0.1.0`. Software version is `0.1.2`. The PyPI distribution is `runproof-tape`.
 
 ## Read first
 

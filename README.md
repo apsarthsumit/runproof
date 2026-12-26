@@ -24,22 +24,20 @@ The format is meant to be emitted by a company's own agent, gateway, or evaluati
 
 ## Status
 
-Spec `0.1.0` is a draft. Software version `0.1.1`. This repository includes the specification, recorder, Python and TypeScript conformance checkers, replay, diff, redaction, and a local viewer.
+Spec `0.1.0` is a draft. Software version `0.1.2`. This repository includes the specification, recorder, Python and TypeScript conformance checkers, replay, diff, redaction, and a local viewer.
 
 The PyPI distribution is `runproof-tape`. The import package is `runproof`. The command is `runproof`.
 
 ## Try it in one command
 
-Until the package is on PyPI, install from GitHub:
+```bash
+python -m pip install runproof-tape
+```
+
+From a GitHub checkout:
 
 ```bash
 python -m pip install "runproof-tape @ git+https://github.com/apsarthsumit/runproof.git"
-```
-
-After the package is published:
-
-```bash
-python -m pip install runproof-tape
 ```
 
 Then record a demo run that needs no API key:

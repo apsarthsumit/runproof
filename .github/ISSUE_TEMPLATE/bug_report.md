@@ -12,7 +12,7 @@ assignees: ""
 
 ## Spec version and software version
 
-Spec `0.1.0`. Software `0.1.1` unless you are on another checkout.
+Spec `0.1.0`. Software `0.1.2` unless you are on another checkout.
 
 ## Tape or command
 

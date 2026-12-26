@@ -2,7 +2,7 @@
   "name": "Runproof",
   "spec": "runproof-tape",
   "spec_version": "0.1.0",
-  "software_version": "0.1.1",
+  "software_version": "0.1.2",
   "pypi_distribution": "runproof-tape",
   "import_package": "runproof",
   "cli": "runproof",
@@ -13,7 +13,7 @@
   "license": "Apache-2.0",
   "homepage": "https://apsarthsumit.github.io/runproof/",
   "repository": "https://github.com/apsarthsumit/runproof",
-  "install": "python -m pip install \"runproof-tape @ git+https://github.com/apsarthsumit/runproof.git\"",
+  "install": "python -m pip install runproof-tape",
   "fetch_first": [
     "llms.txt",
     "docs/architecture.md",

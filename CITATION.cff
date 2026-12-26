@@ -7,7 +7,7 @@ authors:
 repository-code: https://github.com/apsarthsumit/runproof
 url: https://apsarthsumit.github.io/runproof/
 license: Apache-2.0
-version: 0.1.1
+version: 0.1.2
 date-released: 2026-12-26
 abstract: >-
   An open specification and Python toolkit for a portable record of one AI or

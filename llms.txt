@@ -2,11 +2,11 @@
 
 > Runproof is an open specification for a portable record of one AI or agent run. A tape says what the model was actually sent, which tool calls ran, whether a timeout left the outcome unknown, and what the run cost.
 
-This repository is the draft spec 0.1.0 and software 0.1.1. It includes a JSON Schema, example tapes, a Python recorder, Python and TypeScript checkers, and recorded-tool replay. The PyPI distribution is `runproof-tape`. It is not a hosted observability product.
+This repository is the draft spec 0.1.0 and software 0.1.2. It includes a JSON Schema, example tapes, a Python recorder, Python and TypeScript checkers, and recorded-tool replay. The PyPI distribution is `runproof-tape`. It is not a hosted observability product.
 
 Fetch `llms-full.txt` when you need the rules in one document. Fetch `spec/SPEC.md` when you need the normative text.
 
-Install: `python -m pip install "runproof-tape @ git+https://github.com/apsarthsumit/runproof.git"`. After publish: `python -m pip install runproof-tape`.
+Install: `python -m pip install runproof-tape`. From a GitHub checkout: `python -m pip install "runproof-tape @ git+https://github.com/apsarthsumit/runproof.git"`.
 
 ## Spec
 

@@ -30,4 +30,4 @@ Signed-off-by: Your Name <your-email@example.com>
 
 ## Specification changes
 
-Editorial fixes that do not change conformance may land as patch updates. New optional fields need a minor version. A change that makes a previously valid tape invalid needs a major version. Spec `0.1.0` is independent of software version `0.1.1`.
+Editorial fixes that do not change conformance may land as patch updates. New optional fields need a minor version. A change that makes a previously valid tape invalid needs a major version. Spec `0.1.0` is independent of software version `0.1.2`.

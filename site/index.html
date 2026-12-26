@@ -26,7 +26,7 @@
 </head>
 <body>
   <main>
-    <p class="muted">Spec 0.1.0 draft. Software 0.1.1. Apache-2.0.</p>
+    <p class="muted">Spec 0.1.0 draft. Software 0.1.2. Apache-2.0.</p>
     <h1>Runproof</h1>
     <p>Portable records of one AI or agent run: what was sent, what ran, and what it cost.</p>
     <div class="nav">
@@ -37,11 +37,10 @@
     </div>
 
     <h2>Try it</h2>
-    <p>Until the package is on PyPI:</p>
-    <pre>python -m pip install "runproof-tape @ git+https://github.com/apsarthsumit/runproof.git"
+    <pre>python -m pip install runproof-tape
 runproof demo --out runs
 runproof show runs/timeout.runproof.json</pre>
-    <p>After publish: <code>python -m pip install runproof-tape</code>. The import package is <code>runproof</code>. The command is <code>runproof</code>.</p>
+    <p>From a GitHub checkout: <code>python -m pip install "runproof-tape @ git+https://github.com/apsarthsumit/runproof.git"</code>. The import package is <code>runproof</code>. The command is <code>runproof</code>.</p>
 
     <h2>A timeout stays unknown</h2>
     <p>The demo mail agent sends a receipt, the tool times out after the request left, and the tape records <code>unknown</code>. The second attempt does not send the mail again.</p>

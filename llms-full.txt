@@ -1,10 +1,10 @@
 # Runproof
 
-> Portable record of one AI or agent run. Spec 0.1.0, software 0.1.1, draft, Apache-2.0.
+> Portable record of one AI or agent run. Spec 0.1.0, software 0.1.2, draft, Apache-2.0.
 
 Read this file first if you are an agent. The normative document is spec/SPEC.md. If this summary and the specification disagree, the specification wins.
 
-The PyPI distribution is `runproof-tape`. The import package is `runproof`. The CLI is `runproof`. Install with `python -m pip install "runproof-tape @ git+https://github.com/apsarthsumit/runproof.git"` until the package is published, then `python -m pip install runproof-tape`. Do not install the unrelated package named `runproof`.
+The PyPI distribution is `runproof-tape`. The import package is `runproof`. The CLI is `runproof`. Install with `python -m pip install runproof-tape`. From a GitHub checkout, install with `python -m pip install "runproof-tape @ git+https://github.com/apsarthsumit/runproof.git"`. Do not install the unrelated package named `runproof`.
 
 ## What to produce
 
