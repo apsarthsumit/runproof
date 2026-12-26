@@ -280,7 +280,7 @@ A producer may stop at L1. A claim of L3 or L4 includes every level below it.
 
 ## 15. Checker
 
-The reference checker is Python. Any language can implement the same rules.
+The reference checker is Python. A TypeScript checker is in `ts/`. Any language can implement the same rules.
 
 ```mermaid
 flowchart TB
@@ -313,6 +313,7 @@ Command:
 
 ```bash
 PYTHONPATH=src python -m runproof check spec/examples/tool-timeout.runproof.json
+node --experimental-strip-types ts/check.ts spec/examples/tool-timeout.runproof.json
 ```
 
 ## 16. OpenTelemetry and MCP
@@ -366,6 +367,8 @@ flowchart TB
   Root --> Schema[spec/schema]
   Root --> Examples[spec/examples]
   Root --> Checker[src/runproof recorder, checker, replay]
+  Root --> Ts[ts TypeScript checker]
+  Root --> Site[site GitHub Pages]
   Root --> Tests[tests]
   Root --> Research[docs/research]
   Root --> Arch[docs/architecture.md]

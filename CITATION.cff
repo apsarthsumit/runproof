@@ -5,14 +5,15 @@ type: software
 authors:
   - name: Runproof contributors
 repository-code: https://github.com/apsarthsumit/runproof
-url: https://github.com/apsarthsumit/runproof
+url: https://apsarthsumit.github.io/runproof/
 license: Apache-2.0
-version: 0.1.0
+version: 0.1.1
 date-released: 2026-12-26
 abstract: >-
   An open specification and Python toolkit for a portable record of one AI or
   agent run, including the messages sent to the model, each tool attempt,
-  unknown outcomes after a timeout, and rolled-up cost.
+  unknown outcomes after a timeout, and rolled-up cost. The PyPI distribution
+  is runproof-tape.
 keywords:
   - ai agents
   - observability

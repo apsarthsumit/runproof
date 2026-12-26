@@ -78,7 +78,7 @@ class Run:
         capture_content: bool = False,
         claims_path: str | Path | None = None,
         producer_name: str = "runproof",
-        producer_version: str = "0.1.0",
+        producer_version: str = "0.1.1",
         trace_id: str | None = None,
         span_id: str | None = None,
     ) -> None:

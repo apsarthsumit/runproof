@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.1 - 2026-12-26
+
+- The Python distribution is `runproof-tape`. The import package remains `runproof` and the command remains `runproof`. The name `runproof` on PyPI belongs to a different project.
+- Install from GitHub with `python -m pip install "runproof-tape @ git+https://github.com/apsarthsumit/runproof.git"` until the package is published. After publish, install with `python -m pip install runproof-tape`.
+- A TypeScript checker in `ts/` accepts the valid example tapes, rejects `spec/examples/invalid-timeout-retry.runproof.json`, and computes RFC 8785 digests that match the Python checker.
+- The README shows a one-command install, real demo output, the invalid-tape checker failure, viewer and CLI images, and how a tape differs from an OpenTelemetry trace and from dashboards such as Langfuse and Phoenix.
+- A static documentation site is in `site/` for GitHub Pages at https://apsarthsumit.github.io/runproof/.
+- Issue templates, a pull request template, and the GitHub security advisory URL were added.
+
 ## 0.1.0 - 2026-12-26
 
 - First draft of the Runproof tape specification.

@@ -1,6 +1,6 @@
 [project]
-name = "runproof"
-version = "0.1.0"
+name = "runproof-tape"
+version = "0.1.1"
 description = "Portable records of AI and agent runs: what was sent, what ran, and what it cost."
 readme = "README.md"
 license = { text = "Apache-2.0" }
@@ -15,6 +15,13 @@ classifiers = [
   "Programming Language :: Python :: 3.12",
   "Topic :: Software Development :: Quality Assurance",
 ]
+
+[project.urls]
+Homepage = "https://apsarthsumit.github.io/runproof/"
+Repository = "https://github.com/apsarthsumit/runproof"
+Documentation = "https://github.com/apsarthsumit/runproof/blob/main/spec/SPEC.md"
+Changelog = "https://github.com/apsarthsumit/runproof/blob/main/CHANGELOG.md"
+Issues = "https://github.com/apsarthsumit/runproof/issues"
 
 [project.scripts]
 runproof = "runproof.__main__:main"

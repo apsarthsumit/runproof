@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Runproof: portable records of one AI run</title>
+  <meta name="description" content="Runproof is an open specification and toolkit for a portable record of one AI or agent run: what was sent, what ran, and what it cost.">
+  <meta property="og:title" content="Runproof">
+  <meta property="og:description" content="Portable records of one AI or agent run: what was sent, what ran, and what it cost.">
+  <meta property="og:image" content="images/social-preview.png">
+  <meta property="og:url" content="https://apsarthsumit.github.io/runproof/">
+  <link rel="canonical" href="https://apsarthsumit.github.io/runproof/">
+  <style>
+    :root { color-scheme: light; }
+    body { margin: 0; font: 17px/1.5 ui-sans-serif, system-ui, sans-serif; background: #f6f4ef; color: #1c1915; }
+    main { max-width: 860px; margin: 0 auto; padding: 40px 20px 80px; }
+    h1 { font-size: 36px; margin: 0 0 8px; }
+    h2 { font-size: 22px; margin: 36px 0 12px; }
+    p, li { color: #2b2722; }
+    a { color: #9a3412; }
+    .muted { color: #5c564c; }
+    pre { background: #1c1915; color: #f6f4ef; padding: 16px; overflow-x: auto; }
+    img { max-width: 100%; border: 1px solid #e4ddd2; background: white; }
+    .nav { display: flex; gap: 16px; flex-wrap: wrap; margin: 20px 0 28px; }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="muted">Spec 0.1.0 draft. Software 0.1.1. Apache-2.0.</p>
+    <h1>Runproof</h1>
+    <p>Portable records of one AI or agent run: what was sent, what ran, and what it cost.</p>
+    <div class="nav">
+      <a href="https://github.com/apsarthsumit/runproof">GitHub</a>
+      <a href="https://github.com/apsarthsumit/runproof/blob/main/spec/SPEC.md">Specification</a>
+      <a href="https://github.com/apsarthsumit/runproof/blob/main/docs/architecture.md">Architecture</a>
+      <a href="https://github.com/apsarthsumit/runproof/blob/main/llms.txt">llms.txt</a>
+    </div>
+
+    <h2>Try it</h2>
+    <p>Until the package is on PyPI:</p>
+    <pre>python -m pip install "runproof-tape @ git+https://github.com/apsarthsumit/runproof.git"
+runproof demo --out runs
+runproof show runs/timeout.runproof.json</pre>
+    <p>After publish: <code>python -m pip install runproof-tape</code>. The import package is <code>runproof</code>. The command is <code>runproof</code>.</p>
+
+    <h2>A timeout stays unknown</h2>
+    <p>The demo mail agent sends a receipt, the tool times out after the request left, and the tape records <code>unknown</code>. The second attempt does not send the mail again.</p>
+    <img src="images/viewer-timeout.png" alt="Runproof local viewer showing a timeout tape">
+    <img src="images/cli-timeout.png" alt="Terminal output of runproof show on the timeout tape">
+
+    <h2>What a tape is</h2>
+    <p>An OpenTelemetry trace is a stream of spans for a collector. A tape is one file for one run. Dashboards such as Langfuse and Phoenix collect many runs in a UI. A tape records the unknown tool outcome, refuses a silent retry, and keeps the cost of that run in the file.</p>
+
+    <h2>Check a tape</h2>
+    <pre>runproof check spec/examples/tool-timeout.runproof.json
+node --experimental-strip-types ts/check.ts spec/examples/tool-timeout.runproof.json</pre>
+    <p>The invalid example <code>spec/examples/invalid-timeout-retry.runproof.json</code> must fail. A timeout recorded as an error is rejected.</p>
+
+    <h2>Documents</h2>
+    <ul>
+      <li><a href="https://github.com/apsarthsumit/runproof/blob/main/spec/SPEC.md">Specification</a></li>
+      <li><a href="https://github.com/apsarthsumit/runproof/blob/main/docs/architecture.md">Architecture diagrams</a></li>
+      <li><a href="https://github.com/apsarthsumit/runproof/blob/main/examples/order_agent.py">examples/order_agent.py</a></li>
+      <li><a href="https://github.com/apsarthsumit/runproof/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="https://github.com/apsarthsumit/runproof/security/advisories/new">Security advisories</a></li>
+    </ul>
+  </main>
+</body>
+</html>

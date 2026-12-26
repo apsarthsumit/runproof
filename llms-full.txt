@@ -1,8 +1,10 @@
 # Runproof
 
-> Portable record of one AI or agent run. Spec 0.1.0, draft, Apache-2.0.
+> Portable record of one AI or agent run. Spec 0.1.0, software 0.1.1, draft, Apache-2.0.
 
 Read this file first if you are an agent. The normative document is spec/SPEC.md. If this summary and the specification disagree, the specification wins.
+
+The PyPI distribution is `runproof-tape`. The import package is `runproof`. The CLI is `runproof`. Install with `python -m pip install "runproof-tape @ git+https://github.com/apsarthsumit/runproof.git"` until the package is published, then `python -m pip install runproof-tape`. Do not install the unrelated package named `runproof`.
 
 ## What to produce
 
@@ -20,7 +22,7 @@ Required top-level fields: spec, spec_version, run_id, created_at, producer, con
 
 ## Conformance
 
-- L1 Record: JSON Schema validation and required events. `runproof check` validates spec/schema/tape.schema.json, then the behavioral rules.
+- L1 Record: JSON Schema validation and required events. `runproof check` and the TypeScript checker validate spec/schema/tape.schema.json, then the behavioral rules.
 - L2 Account: token usage and a conversation cost total. L2 requires L1
 - L3 Once: side-effecting tools have a stable action id. A timeout after send is status unknown. L3 requires L2
 - L4 Replay: the tape can be replayed with recorded tool results. L4 requires L3
@@ -50,9 +52,13 @@ PYTHONPATH=src python -m runproof check spec/examples/minimal-chat.runproof.json
 PYTHONPATH=src python -m runproof check spec/examples/tool-timeout.runproof.json
 PYTHONPATH=src python -m runproof check spec/examples/replay.runproof.json
 PYTHONPATH=src python -m runproof demo --out runs
+node --experimental-strip-types ts/check.ts spec/examples/l1-record.runproof.json
+node --experimental-strip-types ts/check.ts spec/examples/minimal-chat.runproof.json
+node --experimental-strip-types ts/check.ts spec/examples/tool-timeout.runproof.json
+node --experimental-strip-types ts/check.ts spec/examples/replay.runproof.json
 ```
 
-Those four checks must succeed. `spec/examples/invalid-timeout-retry.runproof.json` must fail.
+Those checks must succeed. `spec/examples/invalid-timeout-retry.runproof.json` must fail in both checkers.
 
 ## More
 
@@ -62,6 +68,9 @@ Those four checks must succeed. `spec/examples/invalid-timeout-retry.runproof.js
 - agent/discovery.json
 - agent/mcp-tools.json
 - skills/runproof/SKILL.md
+- ts/check.ts
+- site/index.html
+- examples/order_agent.py
 - docs/research/evidence.md
 - docs/research/papers.md
 - docs/research/standards.md

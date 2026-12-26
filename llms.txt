@@ -2,12 +2,15 @@
 
 > Runproof is an open specification for a portable record of one AI or agent run. A tape says what the model was actually sent, which tool calls ran, whether a timeout left the outcome unknown, and what the run cost.
 
-This repository is the draft spec 0.1.0, a JSON Schema, example tapes, a Python recorder, a checker, and recorded-tool replay. It is not a hosted observability product.
+This repository is the draft spec 0.1.0 and software 0.1.1. It includes a JSON Schema, example tapes, a Python recorder, Python and TypeScript checkers, and recorded-tool replay. The PyPI distribution is `runproof-tape`. It is not a hosted observability product.
 
 Fetch `llms-full.txt` when you need the rules in one document. Fetch `spec/SPEC.md` when you need the normative text.
 
+Install: `python -m pip install "runproof-tape @ git+https://github.com/apsarthsumit/runproof.git"`. After publish: `python -m pip install runproof-tape`.
+
 ## Spec
 
+- [Documentation site](https://apsarthsumit.github.io/runproof/): Static overview for GitHub Pages
 - [Architecture diagrams](docs/architecture.md): Context, tape structure, tool retries, cost, replay, checker, and agent discovery
 - [Specification](spec/SPEC.md): Normative tape format, conformance levels L1 to L4, and security rules
 - [JSON Schema](spec/schema/tape.schema.json): Document shape for spec 0.1.0
@@ -22,6 +25,7 @@ Fetch `llms-full.txt` when you need the rules in one document. Fetch `spec/SPEC.
 - [Tool timeout tape](spec/examples/tool-timeout.runproof.json): Valid L3 run whose email tool timed out after send
 - [Invalid timeout retry](spec/examples/invalid-timeout-retry.runproof.json): Must be rejected because a timeout was recorded as an error and the tool ran again
 - [Replay tape](spec/examples/replay.runproof.json): Valid L4 replay that reused a recorded tool result
+- [Order agent example](examples/order_agent.py): Records an order lookup with the demo model
 
 ## Agents
 
@@ -32,7 +36,8 @@ Fetch `llms-full.txt` when you need the rules in one document. Fetch `spec/SPEC.
 
 ## Check
 
-- [Checker](src/runproof/check.py): `PYTHONPATH=src python -m runproof check <tape>`
+- [Python checker](src/runproof/check.py): `PYTHONPATH=src python -m runproof check <tape>`
+- [TypeScript checker](ts/check.ts): `node --experimental-strip-types ts/check.ts <tape>`
 - [Recorder](src/runproof/recorder.py): `Run` records model calls, retrievals, and tool calls
 - [Demo](src/runproof/demo.py): `PYTHONPATH=src python -m runproof demo --out runs`
 - [Replay](src/runproof/replay.py): `PYTHONPATH=src python -m runproof replay <tape> --demo --out <file>`

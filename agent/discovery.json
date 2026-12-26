@@ -2,10 +2,18 @@
   "name": "Runproof",
   "spec": "runproof-tape",
   "spec_version": "0.1.0",
+  "software_version": "0.1.1",
+  "pypi_distribution": "runproof-tape",
+  "import_package": "runproof",
+  "cli": "runproof",
   "status": "draft",
   "summary": "A portable record of one AI or agent run: the messages actually sent, each tool attempt, unknown outcomes after timeout, and rolled-up cost.",
   "language_of_reference_checker": "Python",
+  "additional_checkers": ["TypeScript"],
   "license": "Apache-2.0",
+  "homepage": "https://apsarthsumit.github.io/runproof/",
+  "repository": "https://github.com/apsarthsumit/runproof",
+  "install": "python -m pip install \"runproof-tape @ git+https://github.com/apsarthsumit/runproof.git\"",
   "fetch_first": [
     "llms.txt",
     "docs/architecture.md",
@@ -14,11 +22,13 @@
     "agent/mcp-tools.json"
   ],
   "validate": "PYTHONPATH=src python -m runproof check spec/examples/minimal-chat.runproof.json",
+  "validate_typescript": "node --experimental-strip-types ts/check.ts spec/examples/minimal-chat.runproof.json",
   "media_type": "application/vnd.runproof.tape+json",
   "file_extension": ".runproof.json",
   "do_not": [
     "Do not treat a timeout after a tool request was sent as a failed call that is safe to retry.",
     "Do not invent token usage for a cache hit.",
-    "Do not publish captured prompts unless the operator opted in."
+    "Do not publish captured prompts unless the operator opted in.",
+    "Do not install the unrelated PyPI package named runproof."
   ]
 }
