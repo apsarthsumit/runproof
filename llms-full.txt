@@ -20,7 +20,7 @@ Required top-level fields: spec, spec_version, run_id, created_at, producer, con
 
 ## Conformance
 
-- L1 Record: schema and required events
+- L1 Record: JSON Schema validation and required events. `runproof check` validates spec/schema/tape.schema.json, then the behavioral rules.
 - L2 Account: token usage and a conversation cost total. L2 requires L1
 - L3 Once: side-effecting tools have a stable action id. A timeout after send is status unknown. L3 requires L2
 - L4 Replay: the tape can be replayed with recorded tool results. L4 requires L3
@@ -32,6 +32,9 @@ Required top-level fields: spec, spec_version, run_id, created_at, producer, con
 - Do not treat a timeout after a tool request was sent as a failure that is safe to retry.
 - A second attempt of the same action is a new event with the same action_id and a higher attempt number.
 - action_id is sha256 of the RFC 8785 canonical JSON of run_id, tool_name, and arguments.
+- Record cache-write and reasoning tokens when the provider returned them. Do not invent usage for a cache hit.
+- An edited approval may run only after the edited call was shown again.
+- live_tools replay must not invoke a side-effecting tool unless the operator explicitly allowed it.
 - Sum cost. If any model call has unknown cost, totals.cost.complete is false.
 - Do not add cache-read tokens on top of input tokens when the provider already counted them.
 - Do not capture prompts unless the operator opted in.

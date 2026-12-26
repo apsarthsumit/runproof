@@ -7,9 +7,11 @@ in spec/SPEC.md that a schema cannot express.
 from __future__ import annotations
 
 import hashlib
-import json
 import re
 from typing import Any
+
+from runproof.jcs import canonical_json
+from runproof.schema import validate_schema
 
 UUID_RE = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
@@ -30,21 +32,6 @@ EVENT_TYPES = {
 STATUSES = {"ok", "error", "unknown", "cancelled"}
 
 
-def canonical_json(value: Any) -> bytes:
-    """RFC 8785 canonical JSON for the subset used by action ids.
-
-    Action-id inputs in this spec are objects of strings and nested JSON.
-    This serializer sorts object keys and emits no insignificant whitespace.
-    """
-    return json.dumps(
-        value,
-        ensure_ascii=False,
-        separators=(",", ":"),
-        sort_keys=True,
-        allow_nan=False,
-    ).encode("utf-8")
-
-
 def digest_json(value: Any) -> str:
     return "sha256:" + hashlib.sha256(canonical_json(value)).hexdigest()
 
@@ -63,6 +50,8 @@ def check_tape(tape: Any) -> list[str]:
     errors: list[str] = []
     if not isinstance(tape, dict):
         return ["tape must be a JSON object"]
+
+    errors.extend(f"schema: {error}" for error in validate_schema(tape))
 
     if tape.get("spec") != "runproof-tape":
         errors.append("spec must be runproof-tape")
@@ -151,6 +140,8 @@ def check_tape(tape: Any) -> list[str]:
                 errors.append(f"{prefix}.input_messages is required when content is captured")
             if content_on and event.get("status") == "ok" and "output_messages" not in event:
                 errors.append(f"{prefix}.output_messages is required when content is captured")
+            if "request_digest" in event and not DIGEST_RE.match(str(event.get("request_digest") or "")):
+                errors.append(f"{prefix}.request_digest must be a sha256 digest")
             usage = event.get("usage")
             if "L2" in levels:
                 if isinstance(usage, dict):
@@ -252,12 +243,19 @@ def check_tape(tape: Any) -> list[str]:
                     errors.append("totals.cost.complete does not match known model-call costs")
                 if cost_complete and abs(float(cost.get("amount") or 0) - known_cost) > 1e-9:
                     errors.append("totals.cost.amount does not match the sum of model-call costs")
+            accounting = totals.get("token_accounting")
+            if accounting is not None and accounting not in {"provider", "unknown"}:
+                errors.append("totals.token_accounting must be provider or unknown")
+            if cache_read and accounting not in {"provider", "unknown"}:
+                errors.append("totals.token_accounting is required when cache-read tokens are present")
 
     if "L3" in levels and "L2" not in levels:
         errors.append("L3 requires L2")
     if "L4" in levels:
         if "L3" not in levels:
             errors.append("L4 requires L3")
+        if not isinstance(privacy, dict) or privacy.get("content_captured") is not True:
+            errors.append("L4 requires privacy.content_captured to be true")
         replay = tape.get("replay")
         if not isinstance(replay, dict):
             errors.append("replay is required at L4")
@@ -281,6 +279,9 @@ def check_tape(tape: Any) -> list[str]:
                         errors.append(f"{cprefix}.field is required")
                     if not isinstance(comparison.get("equal"), bool):
                         errors.append(f"{cprefix}.equal must be a boolean")
+                    for digest_field in ("left_digest", "right_digest"):
+                        if digest_field in comparison and not DIGEST_RE.match(str(comparison.get(digest_field) or "")):
+                            errors.append(f"{cprefix}.{digest_field} must be a sha256 digest")
 
     otel = tape.get("otel")
     if isinstance(otel, dict):

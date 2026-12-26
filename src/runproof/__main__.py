@@ -12,7 +12,8 @@ from runproof.check import check_tape
 from runproof.demo import demo_transport, write_demo
 from runproof.diff import diff_tapes
 from runproof.redact import redact_tape
-from runproof.replay import ReplayError, replay_recorded_tools
+from runproof.demo import demo_tools
+from runproof.replay import ReplayError, replay_live_tools, replay_recorded_tools
 from runproof.view import serve
 
 
@@ -44,6 +45,12 @@ def main(argv: list[str] | None = None) -> int:
     replay.add_argument("--base-url")
     replay.add_argument("--model")
     replay.add_argument("--provider", default="openai")
+    replay.add_argument("--live-tools", action="store_true", help="Run tools again instead of reusing recorded results")
+    replay.add_argument(
+        "--allow-side-effects",
+        action="store_true",
+        help="Allow live_tools replay to invoke side-effecting tools",
+    )
 
     redact = sub.add_parser("redact", help="Write a copy of a tape with secrets redacted")
     redact.add_argument("tape")
@@ -142,19 +149,29 @@ def _replay(args: argparse.Namespace) -> int:
     if tape is None:
         return 2
     try:
-        if args.demo:
-            replayed = replay_recorded_tools(tape, transport=demo_transport)
-        else:
-            if not args.base_url or not args.model:
-                print("replay needs --demo or both --base-url and --model", file=sys.stderr)
+        transport = demo_transport if args.demo else None
+        if not args.demo and (not args.base_url or not args.model):
+            print("replay needs --demo or both --base-url and --model", file=sys.stderr)
+            return 2
+        common = {
+            "transport": transport,
+            "provider": None if args.demo else args.provider,
+            "model": None if args.demo else args.model,
+            "base_url": None if args.demo else args.base_url,
+            "api_key": None if args.demo else os.environ.get("RUNPROOF_API_KEY"),
+        }
+        if args.live_tools:
+            if not args.demo:
+                print("live_tools replay currently needs --demo tool implementations", file=sys.stderr)
                 return 2
-            replayed = replay_recorded_tools(
+            replayed = replay_live_tools(
                 tape,
-                provider=args.provider,
-                model=args.model,
-                base_url=args.base_url,
-                api_key=os.environ.get("RUNPROOF_API_KEY"),
+                tools=demo_tools(),
+                allow_side_effects=args.allow_side_effects,
+                **common,
             )
+        else:
+            replayed = replay_recorded_tools(tape, **common)
     except ReplayError as exc:
         print(str(exc), file=sys.stderr)
         return 1

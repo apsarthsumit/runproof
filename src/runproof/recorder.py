@@ -27,6 +27,34 @@ def reviewed_digest(tool_name: str, arguments: Any) -> str:
     return digest_json({"tool_name": tool_name, "arguments": {} if arguments is None else arguments})
 
 
+def _usage_from_provider(usage_in: dict[str, Any]) -> dict[str, int] | None:
+    """Copy usage fields the provider returned. Do not invent zeros for omitted fields."""
+    details = usage_in.get("prompt_tokens_details") if isinstance(usage_in.get("prompt_tokens_details"), dict) else {}
+    completion = (
+        usage_in.get("completion_tokens_details")
+        if isinstance(usage_in.get("completion_tokens_details"), dict)
+        else {}
+    )
+    usage: dict[str, int] = {}
+    if "input_tokens" in usage_in or "prompt_tokens" in usage_in:
+        usage["input_tokens"] = int(usage_in.get("input_tokens", usage_in.get("prompt_tokens")))
+    if "output_tokens" in usage_in or "completion_tokens" in usage_in:
+        usage["output_tokens"] = int(usage_in.get("output_tokens", usage_in.get("completion_tokens")))
+    if "cache_read_input_tokens" in usage_in:
+        usage["cache_read_input_tokens"] = int(usage_in["cache_read_input_tokens"])
+    elif "cached_tokens" in details:
+        usage["cache_read_input_tokens"] = int(details["cached_tokens"])
+    if "cache_write_input_tokens" in usage_in:
+        usage["cache_write_input_tokens"] = int(usage_in["cache_write_input_tokens"])
+    elif "cache_write_tokens" in details:
+        usage["cache_write_input_tokens"] = int(details["cache_write_tokens"])
+    if "reasoning_output_tokens" in usage_in:
+        usage["reasoning_output_tokens"] = int(usage_in["reasoning_output_tokens"])
+    elif "reasoning_tokens" in completion:
+        usage["reasoning_output_tokens"] = int(completion["reasoning_tokens"])
+    return usage or None
+
+
 class Run:
     def __init__(
         self,
@@ -81,6 +109,7 @@ class Run:
         sampling: dict[str, Any] | None = None,
         transport: Callable[..., dict[str, Any]] | None = None,
         cost: dict[str, Any] | None = None,
+        cached: bool = False,
     ) -> dict[str, Any]:
         """Call an OpenAI-compatible endpoint, or a transport used by tests and demos."""
         started = now()
@@ -118,6 +147,7 @@ class Run:
             sampling=sampling,
             response=response,
             cost=cost,
+            cached=cached or response.get("cached") is True,
         )
         return response
 
@@ -164,7 +194,7 @@ class Run:
     ) -> None:
         event = self._append(
             "approval",
-            status="ok" if decision == "approve" else "cancelled",
+            status="ok" if decision in {"approve", "edit"} else "cancelled",
             decision=decision,
             action_id=action,
             reviewed_digest=reviewed_digest,
@@ -177,6 +207,7 @@ class Run:
             "decision": decision,
             "reviewed_digest": reviewed_digest,
             "tool_name": tool_name,
+            "shown": True,
         }
 
     def tool(
@@ -458,9 +489,12 @@ class Run:
     ) -> None:
         current = reviewed_digest(name, arguments)
         approved = any(
-            item.get("decision") == "approve"
-            and item.get("reviewed_digest") == current
+            item.get("reviewed_digest") == current
             and item.get("tool_name") in {None, name}
+            and (
+                item.get("decision") == "approve"
+                or (item.get("decision") == "edit" and item.get("shown") is True)
+            )
             for item in self._approvals.values()
         )
         if not approved:
@@ -491,21 +525,14 @@ class Run:
         sampling: dict[str, Any] | None,
         response: dict[str, Any],
         cost: dict[str, Any] | None,
+        cached: bool = False,
     ) -> None:
         choice = (response.get("choices") or [{}])[0]
         message = choice.get("message") or {"role": "assistant", "content": ""}
         usage_in = response.get("usage") if isinstance(response.get("usage"), dict) else None
-        usage = None
-        if usage_in is not None:
-            usage = {
-                "input_tokens": int(usage_in.get("prompt_tokens") or usage_in.get("input_tokens") or 0),
-                "output_tokens": int(usage_in.get("completion_tokens") or usage_in.get("output_tokens") or 0),
-                "cache_read_input_tokens": int(
-                    usage_in.get("cache_read_input_tokens")
-                    or (usage_in.get("prompt_tokens_details") or {}).get("cached_tokens")
-                    or 0
-                ),
-            }
+        usage = _usage_from_provider(usage_in) if usage_in is not None else None
+        if cached and usage is None:
+            usage = None
         finish = choice.get("finish_reason")
         self._model_event(
             started=started,
@@ -520,6 +547,7 @@ class Run:
             response_model=response.get("model"),
             finish_reasons=[finish] if finish else None,
             cost=cost,
+            cached=cached,
         )
 
     def _model_event(self, **kwargs: Any) -> None:
@@ -546,6 +574,8 @@ class Run:
         )
         if kwargs.get("usage") is not None:
             event["usage"] = kwargs["usage"]
+        if kwargs.get("cached"):
+            event["cached"] = True
         if kwargs.get("response_id"):
             event["response_id"] = kwargs["response_id"]
         if kwargs.get("response_model"):

@@ -27,4 +27,4 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-runproof = ["viewer.html"]
+runproof = ["viewer.html", "tape.schema.json"]

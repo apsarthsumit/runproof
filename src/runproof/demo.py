@@ -34,6 +34,16 @@ def demo_transport(*, model: str, messages: list, sampling: dict) -> dict:
     }
 
 
+def demo_tools() -> dict:
+    def lookup_order(order_id: str) -> dict:
+        return {"order_id": order_id, "total": "42.00"}
+
+    def send_email(to: str) -> str:
+        return f"sent to {to}"
+
+    return {"lookup_order": lookup_order, "send_email": send_email}
+
+
 def write_demo(directory: str | Path) -> list[Path]:
     root = Path(directory)
     root.mkdir(parents=True, exist_ok=True)

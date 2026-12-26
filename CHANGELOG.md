@@ -9,3 +9,4 @@
 - Python recorder, demo command, and local tape viewer.
 - Approvals, judge events, secret redaction, tape diff, and recorded-tool replay.
 - Approval now gates only the reviewed tool, redaction keeps approval and tool action ids aligned, and a cancelled call ends the run as cancelled.
+- Checker validates the tape schema and RFC 8785 digests. Recorder keeps returned cache-write and reasoning tokens, omits invented cache-hit usage, and can run an edited approval after the edited call is shown. Replay supports `live_tools` and preserves unknown members.
