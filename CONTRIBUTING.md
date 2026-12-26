@@ -5,7 +5,7 @@ Runproof accepts changes to the specification, schema, examples, and checker.
 ## Before you open a change
 
 1. Read `spec/SPEC.md`.
-2. If you change a required field or a behavioral rule, update the spec version according to section 13 of the specification.
+2. If you change a required field or a behavioral rule, update the spec version according to sections 13 and 16 of the specification.
 3. Update or add an example tape.
 4. Run:
 

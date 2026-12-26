@@ -25,6 +25,15 @@ def _validate(instance: Any, schema: dict[str, Any], root: dict[str, Any], path:
     if "$ref" in schema:
         _validate(instance, _resolve(root, schema["$ref"]), root, path, errors)
         return
+    if "allOf" in schema:
+        for child in schema["allOf"]:
+            _validate(instance, child, root, path, errors)
+    if "if" in schema:
+        probe: list[str] = []
+        _validate(instance, schema["if"], root, path, probe)
+        branch = schema.get("then") if not probe else schema.get("else")
+        if isinstance(branch, dict):
+            _validate(instance, branch, root, path, errors)
     if "const" in schema and instance != schema["const"]:
         errors.append(f"{path} must be {schema['const']!r}")
     if "enum" in schema and instance not in schema["enum"]:

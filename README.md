@@ -22,6 +22,8 @@ Spec `0.1.0` is a draft. This repository includes the specification, recorder, c
 python -m pip install .
 ```
 
+Runproof needs Python 3.11 or later and has no third-party runtime dependencies.
+
 From a checkout, the same commands work with `PYTHONPATH=src python -m runproof`. If the install succeeded but `runproof` is not on `PATH`, use `python -m runproof`.
 
 ## Record and inspect a run
@@ -32,6 +34,7 @@ runproof check runs/timeout.runproof.json
 runproof show runs/replay.runproof.json
 runproof diff runs/agent.runproof.json runs/replay.runproof.json
 runproof replay runs/agent.runproof.json --demo --out runs/replay-again.runproof.json
+runproof redact runs/chat.runproof.json --out runs/chat-redacted.runproof.json
 runproof view --dir runs --port 43127
 python -m unittest discover -s tests
 ```
@@ -53,6 +56,8 @@ with Run(kind="chat", name="support-reply", capture_content=True) as run:
     )
     run.write("runs/live.runproof.json")
 ```
+
+`Run.chat` records one model call. `Run.tool` records one tool attempt. `Run.decide` records an approval. `Run.write` writes the tape.
 
 A side-effecting tool can be gated on an approval. If the call that is about to run does not match what was approved, Runproof refuses it and does not invoke the tool.
 
@@ -80,6 +85,7 @@ Start at [`llms.txt`](llms.txt). The machine-readable entry point is [`agent/dis
 - [Specification](spec/SPEC.md)
 - [Schema](spec/schema/tape.schema.json)
 - [Evidence](docs/research/evidence.md)
+- [Papers](docs/research/papers.md)
 - [Standards](docs/research/standards.md)
 - [Security](SECURITY.md)
 - [Contributing](CONTRIBUTING.md)

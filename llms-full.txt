@@ -39,10 +39,13 @@ Required top-level fields: spec, spec_version, run_id, created_at, producer, con
 - Do not add cache-read tokens on top of input tokens when the provider already counted them.
 - Do not capture prompts unless the operator opted in.
 - A failed judge parse is recorded as parse_status error, with no score.
+- Temperature 0 does not make a model call reproducible. Record the serving stack when it is known.
+- One tape is one trial. A pairwise judge should record the order of the candidates.
 
 ## Check
 
 ```bash
+PYTHONPATH=src python -m runproof check spec/examples/l1-record.runproof.json
 PYTHONPATH=src python -m runproof check spec/examples/minimal-chat.runproof.json
 PYTHONPATH=src python -m runproof check spec/examples/tool-timeout.runproof.json
 PYTHONPATH=src python -m runproof check spec/examples/replay.runproof.json
@@ -60,4 +63,5 @@ The second command must succeed. `spec/examples/invalid-timeout-retry.runproof.j
 - agent/mcp-tools.json
 - skills/runproof/SKILL.md
 - docs/research/evidence.md
+- docs/research/papers.md
 - docs/research/standards.md

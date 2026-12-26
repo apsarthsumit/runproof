@@ -54,7 +54,7 @@ Unknown members MUST be preserved by a consumer that rewrites a tape, and MUST b
 | --- | --- | --- |
 | `spec` | MUST | The string `runproof-tape` |
 | `spec_version` | MUST | Semantic version of this specification, `0.1.0` for this draft |
-| `run_id` | MUST | UUID for this run |
+| `run_id` | MUST | UUID for this run. Version 7 is recommended so ids sort by time |
 | `created_at` | MUST | RFC 3339 UTC timestamp of tape creation |
 | `producer` | MUST | Object with `name` and `version` of the software that wrote the tape |
 | `conformance` | MUST | Array of levels the producer claims, such as `["L1","L2"]` |
@@ -82,7 +82,7 @@ Every event MUST contain:
 
 | Member | Requirement | Meaning |
 | --- | --- | --- |
-| `event_id` | MUST | UUID |
+| `event_id` | MUST | UUID. Version 7 is recommended so ids sort by time |
 | `seq` | MUST | Integer starting at 1, increasing by 1, unique within the tape |
 | `type` | MUST | Event type from section 6 |
 | `started_at` | MUST | RFC 3339 UTC |
@@ -145,6 +145,10 @@ If the producer compacted or pruned the prompt, it MUST record the messages that
 
 A cache hit MUST NOT invent token usage. If the provider reported no usage, the producer MUST omit `usage` and MAY set `cached` to `true`.
 
+Temperature 0 does not make a model call reproducible. Batch size, GPU count, GPU type, and numeric precision can change the output of greedy decoding. When the producer knows the serving stack, it SHOULD record `server`, including hardware, software version, and numeric precision when those are known. A replay comparison shows that two outputs differed. It does not by itself name the cause.
+
+One tape records one trial. A reliability claim that needs several independent trials MUST use one tape per trial.
+
 ### 6.3 `retrieval`
 
 One retrieval operation.
@@ -184,6 +188,8 @@ Status rules at L3:
 
 `executor` records who ran the tool. This is required to explain failures where a gateway executed a tool the client meant to run itself.
 
+If a tool was emulated, `side_effect` MUST describe the real tool. An emulator that cannot change the outside world does not make the recorded call side-effect free.
+
 ### 6.5 `approval`
 
 A human or policy decision about a tool call.
@@ -208,8 +214,11 @@ One evaluation or judge-model call used to score the run.
 | `raw_output` | MUST when content capture is on | Unparsed judge output |
 | `parse_status` | MUST | `ok` or `error` |
 | `score` | MUST when `parse_status` is `ok` | Numeric or categorical score |
+| `candidate_order` | SHOULD for a pairwise judgment | Array of candidate ids in the order shown to the judge |
 
 A failed parse MUST be recorded. It MUST NOT be replaced with a score of zero.
+
+A pairwise judge can prefer the candidate shown first. When the same candidates are judged again in the opposite order, the producer SHOULD record a second `eval.judge` event with the reversed `candidate_order`.
 
 ### 6.7 `run.end`
 
@@ -322,10 +331,13 @@ A digest proves that two JSON values were the same after canonicalization. It do
 
 ## 15. Example
 
-A minimal L1 tape is `spec/examples/minimal-chat.runproof.json`.
+A minimal L1 tape is `spec/examples/l1-record.runproof.json`.
+An L2 chat tape is `spec/examples/minimal-chat.runproof.json`.
 An L3 tape with an unknown tool outcome is `spec/examples/tool-timeout.runproof.json`.
 An L4 replay tape is `spec/examples/replay.runproof.json`.
 
 ## 16. Changes
 
 This is the first draft. Changes will be recorded in `CHANGELOG.md`.
+
+An editorial fix that does not change conformance may land as a patch update. A new optional member needs a minor version. A change that makes a previously valid tape invalid needs a major version.

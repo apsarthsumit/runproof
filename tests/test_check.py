@@ -13,6 +13,9 @@ def load(name: str) -> dict:
 
 
 class CheckTapeTests(unittest.TestCase):
+    def test_l1_record_is_valid(self) -> None:
+        self.assertEqual(check_tape(load("l1-record.runproof.json")), [])
+
     def test_minimal_chat_is_valid(self) -> None:
         self.assertEqual(check_tape(load("minimal-chat.runproof.json")), [])
 

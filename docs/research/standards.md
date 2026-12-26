@@ -14,9 +14,9 @@ Runproof reuses these standards. It does not redefine them.
 | Digest | SHA-256, lowercase hex, prefixed `sha256:` | One encoding for every digest field |
 | Time | [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) | Timestamps are UTC with a `Z` suffix |
 | Identifiers | [RFC 9562](https://www.rfc-editor.org/rfc/rfc9562) UUID | Run ids and event ids are UUIDs. Version 7 is recommended so ids sort by time |
-| Schema language | [JSON Schema 2020-12](https://json-schema.org/draft/2020-12/schema) | `spec/schema/*.schema.json` is normative for document shape |
+| Schema language | [JSON Schema 2020-12](https://json-schema.org/draft/2020-12/schema) | The schema checks document shape, including fields required by event type. Behavioral rules stay in the specification and the checker |
 | Media type | Vendor tree, to be registered if the format is published on the web | `application/vnd.runproof.tape+json` |
-| Agent discovery | [llms.txt v2](https://llmstxt.org/) | `/llms.txt` is the short file an agent fetches first |
+| Agent discovery | [llms.txt v2.1](https://llmstxt.org/) | `/llms.txt` is the short file an agent fetches first |
 | Coding-agent instructions | [AGENTS.md](https://agents.md/) | Repository root instructions for agents that edit this project |
 | License | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Patent grant included, which companies need before they can adopt a shared format |
 | Vulnerability reporting | [OpenSSF baseline](https://baseline.openssf.org/) expectation of a security policy | `SECURITY.md` |
@@ -50,4 +50,5 @@ OpenTelemetry says instrumentations must not record prompt and tool content unle
 - It is not an OpenTelemetry specification.
 - It is not an MCP extension. MCP 2026-07-28 has a formal extension process. Runproof stays outside that process until a working group asks for it.
 - It is not a registered `/.well-known/` URI. RFC 8615 registration is a later step, after the format has independent implementations.
-- JSON Schema validates shape. Behavioral rules, such as "a timeout is unknown", are stated in `spec/SPEC.md` and checked by `python -m runproof check`.
+- JSON Schema checks shape, including the fields each event type must carry. Behavioral rules, such as "a timeout is unknown", are stated in `spec/SPEC.md` and checked by `python -m runproof check`.
+- Research notes that affect what a tape should keep are in `docs/research/papers.md`.

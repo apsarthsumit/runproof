@@ -122,6 +122,7 @@ class Run:
         transport: Callable[..., dict[str, Any]] | None = None,
         cost: dict[str, Any] | None = None,
         cached: bool = False,
+        server: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Call an OpenAI-compatible endpoint, or a transport used by tests and demos."""
         started = now()
@@ -160,6 +161,7 @@ class Run:
             response=response,
             cost=cost,
             cached=cached or response.get("cached") is True,
+            server=server,
         )
         return response
 
@@ -363,6 +365,7 @@ class Run:
         raw_output: str,
         score: float | str | None = None,
         judge_model: str | None = None,
+        candidate_order: list[str] | None = None,
     ) -> None:
         parsed = score is not None
         event = self._append(
@@ -373,6 +376,8 @@ class Run:
         )
         if judge_model:
             event["judge_model"] = judge_model
+        if candidate_order:
+            event["candidate_order"] = list(candidate_order)
         if self.capture_content:
             event["raw_output"] = raw_output
         if parsed:
@@ -562,6 +567,7 @@ class Run:
         response: dict[str, Any],
         cost: dict[str, Any] | None,
         cached: bool = False,
+        server: dict[str, Any] | None = None,
     ) -> None:
         choice = (response.get("choices") or [{}])[0]
         message = choice.get("message") or {"role": "assistant", "content": ""}
@@ -584,6 +590,7 @@ class Run:
             finish_reasons=[finish] if finish else None,
             cost=cost,
             cached=cached,
+            server=server,
         )
 
     def _model_event(self, **kwargs: Any) -> None:
@@ -620,6 +627,8 @@ class Run:
             event["finish_reasons"] = kwargs["finish_reasons"]
         if kwargs.get("cost"):
             event["cost"] = kwargs["cost"]
+        if kwargs.get("server"):
+            event["server"] = kwargs["server"]
         if kwargs.get("error"):
             event["error"] = kwargs["error"]
 

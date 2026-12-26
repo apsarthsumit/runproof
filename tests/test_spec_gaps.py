@@ -25,6 +25,18 @@ class SpecGapTests(unittest.TestCase):
         spec = json.loads((ROOT / "spec" / "schema" / "tape.schema.json").read_text(encoding="utf-8"))
         self.assertEqual(load_schema(), spec)
 
+    def test_schema_rejects_a_tool_call_without_a_name(self) -> None:
+        tape = json.loads((ROOT / "spec" / "examples" / "tool-timeout.runproof.json").read_text(encoding="utf-8"))
+        del tape["events"][2]["tool_name"]
+        errors = check_tape(tape)
+        self.assertTrue(any("tool_name" in error for error in errors))
+
+    def test_recorder_writes_uuid_version_7(self) -> None:
+        with Run(kind="chat", claims_path=self.claims) as run:
+            tape = run.tape()
+        self.assertEqual(tape["run_id"][14], "7")
+        self.assertEqual(tape["events"][0]["event_id"][14], "7")
+
     def test_schema_rejects_a_boolean_sequence(self) -> None:
         tape = json.loads((ROOT / "spec" / "examples" / "minimal-chat.runproof.json").read_text(encoding="utf-8"))
         tape["events"][0]["seq"] = True

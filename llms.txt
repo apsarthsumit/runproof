@@ -13,9 +13,11 @@ Fetch `llms-full.txt` when you need the rules in one document. Fetch `spec/SPEC.
 - [JSON Schema](spec/schema/tape.schema.json): Document shape for spec 0.1.0
 - [Standards adopted](docs/research/standards.md): RFC 2119, RFC 8785, OpenTelemetry GenAI, MCP, llms.txt
 - [Evidence](docs/research/evidence.md): Public GitHub failures this format is meant to make visible
+- [Papers](docs/research/papers.md): Research notes that affect what a tape should keep
 
 ## Examples
 
+- [L1 record tape](spec/examples/l1-record.runproof.json): Valid L1 tape with content capture off
 - [Minimal chat tape](spec/examples/minimal-chat.runproof.json): Valid L2 chat run
 - [Tool timeout tape](spec/examples/tool-timeout.runproof.json): Valid L3 run whose email tool timed out after send
 - [Invalid timeout retry](spec/examples/invalid-timeout-retry.runproof.json): Must be rejected because a timeout was recorded as an error and the tool ran again

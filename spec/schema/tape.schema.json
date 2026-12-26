@@ -108,9 +108,42 @@
         "started_at": { "$ref": "#/$defs/timestamp" },
         "ended_at": { "$ref": "#/$defs/timestamp" },
         "status": { "$ref": "#/$defs/status" },
-        "parent_event_id": { "$ref": "#/$defs/uuid" }
+        "parent_event_id": { "$ref": "#/$defs/uuid" },
+        "provider": { "type": "string", "minLength": 1 },
+        "request_model": { "type": "string", "minLength": 1 },
+        "operation": { "type": "string", "minLength": 1 },
+        "tool_name": { "type": "string", "minLength": 1 },
+        "hit_count": { "type": "integer", "minimum": 0 },
+        "empty": { "type": "boolean" },
+        "decision": { "enum": ["approve", "reject", "edit"] },
+        "action_id": { "$ref": "#/$defs/digest" },
+        "reviewed_digest": { "$ref": "#/$defs/digest" },
+        "metric": { "type": "string", "minLength": 1 },
+        "parse_status": { "enum": ["ok", "error"] }
       },
-      "additionalProperties": true
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "model.call" } }, "required": ["type"] },
+          "then": { "required": ["provider", "request_model", "operation"] }
+        },
+        {
+          "if": { "properties": { "type": { "const": "tool.call" } }, "required": ["type"] },
+          "then": { "required": ["tool_name"] }
+        },
+        {
+          "if": { "properties": { "type": { "const": "retrieval" } }, "required": ["type"] },
+          "then": { "required": ["hit_count", "empty"] }
+        },
+        {
+          "if": { "properties": { "type": { "const": "approval" } }, "required": ["type"] },
+          "then": { "required": ["decision", "action_id", "reviewed_digest"] }
+        },
+        {
+          "if": { "properties": { "type": { "const": "eval.judge" } }, "required": ["type"] },
+          "then": { "required": ["metric", "parse_status"] }
+        }
+      ]
     },
     "totals": {
       "type": "object",

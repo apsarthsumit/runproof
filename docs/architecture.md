@@ -295,10 +295,12 @@ flowchart TB
   Bad[Reject with errors]
 
   File --> Parse --> Shape --> Level
-  Level -->|L1 only| Ok
-  Level -->|L2 or higher| L2
-  L2 --> L3
-  L3 --> L4
+  Level -->|totals present, or L2 and higher| L2
+  Level -->|L1 and no totals| Ok
+  L2 -->|L3 claimed| L3
+  L2 -->|L2 only| Ok
+  L3 -->|L4 claimed| L4
+  L3 -->|L3 only| Ok
   L4 --> Ok
   Parse -->|invalid| Bad
   Shape -->|invalid| Bad
