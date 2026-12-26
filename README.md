@@ -13,13 +13,34 @@ The format is meant to be emitted by a company's own agent, gateway, or evaluati
 
 ## Status
 
-Spec `0.1.0` is a draft. The repository contains the specification, schema, examples, discovery files for agents, and a conformance checker. It does not yet contain a recorder that wraps live model calls.
+Spec `0.1.0` is a draft. This repository includes the specification, a Python recorder, a conformance checker, and a local viewer.
 
-## Check a tape
+## Record and inspect a run
 
 ```bash
-PYTHONPATH=src python -m runproof check spec/examples/minimal-chat.runproof.json
+PYTHONPATH=src python -m runproof demo --out runs
+PYTHONPATH=src python -m runproof check runs/timeout.runproof.json
+PYTHONPATH=src python -m runproof show runs/timeout.runproof.json
+PYTHONPATH=src python -m runproof view --dir runs --port 43127
 PYTHONPATH=src python -m unittest discover -s tests
+```
+
+The demo needs no API key. It writes a chat tape and an agent tape whose email tool times out and is not sent again.
+
+To record a live OpenAI-compatible call, create a `Run` and pass `base_url`. Content capture stays off until you set `capture_content=True`.
+
+```python
+from runproof import Run
+
+with Run(kind="chat", name="support-reply", capture_content=True) as run:
+    run.chat(
+        provider="openai",
+        model="gpt-4.1-mini",
+        messages=[{"role": "user", "content": "Summarize the refund policy."}],
+        base_url="https://api.openai.com/v1",
+        api_key=None,  # pass the key from your own environment
+    )
+    run.write("runs/live.runproof.json")
 ```
 
 ## For agents

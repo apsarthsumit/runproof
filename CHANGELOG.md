@@ -6,3 +6,4 @@
 - JSON Schema, example tapes, and a Python conformance checker.
 - Agent discovery files: `llms.txt`, `llms-full.txt`, `agent/discovery.json`, and an MCP tool catalog.
 - Architecture diagrams in `docs/architecture.md`.
+- Python recorder, demo command, and local tape viewer.

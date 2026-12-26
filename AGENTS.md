@@ -12,7 +12,8 @@ Runproof is a draft open specification for portable AI run records, plus a Pytho
 ## Commands
 
 ```bash
-PYTHONPATH=src python -m runproof check spec/examples/minimal-chat.runproof.json
+PYTHONPATH=src python -m runproof demo --out runs
+PYTHONPATH=src python -m runproof check runs/timeout.runproof.json
 PYTHONPATH=src python -m unittest discover -s tests
 ```
 

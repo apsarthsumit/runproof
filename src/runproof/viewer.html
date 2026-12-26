@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Runproof</title>
+  <style>
+    :root { color-scheme: light; }
+    body { margin: 0; font: 16px/1.45 ui-sans-serif, system-ui, sans-serif; background: #f6f4ef; color: #1c1915; }
+    main { max-width: 920px; margin: 0 auto; padding: 32px 20px 64px; }
+    h1 { font-size: 28px; margin: 0 0 8px; }
+    p { margin: 0 0 16px; }
+    .muted { color: #5c564c; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; margin: 20px 0; }
+    button, select { font: inherit; }
+    button { background: #1c1915; color: #f6f4ef; border: 0; padding: 8px 12px; cursor: pointer; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin: 20px 0; }
+    .stat { background: white; padding: 12px; border: 1px solid #e4ddd2; }
+    .stat strong { display: block; font-size: 22px; }
+    ol { list-style: none; padding: 0; margin: 0; }
+    li { background: white; border: 1px solid #e4ddd2; padding: 14px; margin: 0 0 10px; }
+    .type { font-weight: 650; }
+    .unknown { border-color: #9a3412; }
+    pre { white-space: pre-wrap; word-break: break-word; background: #f6f4ef; padding: 8px; }
+    .error { color: #9a3412; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Runproof</h1>
+    <p class="muted">Inspect one recorded run: what was sent, what ran, and what it cost.</p>
+    <div class="row">
+      <label>Tape
+        <select id="tape"></select>
+      </label>
+      <button id="reload" type="button">Reload</button>
+    </div>
+    <p id="status" class="muted">Loading tapes.</p>
+    <section id="view" hidden></section>
+  </main>
+  <script>
+    const tapeSelect = document.getElementById("tape");
+    const statusEl = document.getElementById("status");
+    const view = document.getElementById("view");
+
+    function text(value) {
+      return value == null ? "" : String(value);
+    }
+
+    function el(tag, className, content) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (content != null) node.textContent = content;
+      return node;
+    }
+
+    async function loadList() {
+      const previous = tapeSelect.value;
+      const response = await fetch("/api/tapes");
+      const names = await response.json();
+      tapeSelect.replaceChildren();
+      for (const name of names) {
+        const option = document.createElement("option");
+        option.value = name;
+        option.textContent = name;
+        tapeSelect.append(option);
+      }
+      if (!names.length) {
+        statusEl.textContent = "No tapes in this folder yet.";
+        view.hidden = true;
+        return;
+      }
+      tapeSelect.value = names.includes(previous) ? previous : names[0];
+      await loadTape(tapeSelect.value);
+    }
+
+    async function loadTape(name) {
+      statusEl.textContent = "Loading " + name;
+      const response = await fetch("/api/tape?name=" + encodeURIComponent(name));
+      if (!response.ok) {
+        statusEl.textContent = "Could not load that tape.";
+        return;
+      }
+      const tape = await response.json();
+      render(tape);
+    }
+
+    function render(tape) {
+      view.hidden = false;
+      view.replaceChildren();
+      statusEl.textContent = tape.subject && tape.subject.name ? tape.subject.name : tape.run_id;
+      const totals = tape.totals || {};
+      const cost = totals.cost || {};
+      const stats = el("div", "stats");
+      const items = [
+        ["Model calls", totals.model_calls],
+        ["Tool calls", totals.tool_calls],
+        ["Input tokens", totals.input_tokens],
+        ["Output tokens", totals.output_tokens],
+        ["Cost", cost.complete ? (cost.currency + " " + cost.amount) : "Incomplete"]
+      ];
+      for (const [label, value] of items) {
+        const box = el("div", "stat");
+        box.append(el("strong", "", text(value)));
+        box.append(el("span", "muted", label));
+        stats.append(box);
+      }
+      view.append(stats);
+      const list = document.createElement("ol");
+      for (const event of tape.events || []) {
+        const item = document.createElement("li");
+        if (event.status === "unknown") item.className = "unknown";
+        item.append(el("div", "type", event.seq + ". " + event.type + " · " + event.status));
+        if (event.request_model) item.append(el("div", "muted", event.provider + " / " + event.request_model));
+        if (event.tool_name) item.append(el("div", "muted", event.tool_name + (event.attempt ? " · attempt " + event.attempt : "")));
+        if (event.input_messages) item.append(el("pre", "", JSON.stringify(event.input_messages, null, 2)));
+        if (event.output_messages) item.append(el("pre", "", JSON.stringify(event.output_messages, null, 2)));
+        if (event.arguments) item.append(el("pre", "", JSON.stringify(event.arguments, null, 2)));
+        if (event.result != null) item.append(el("pre", "", JSON.stringify(event.result, null, 2)));
+        if (event.query) item.append(el("pre", "", event.query));
+        if (event.empty) item.append(el("div", "error", "Retrieval returned no documents."));
+        if (event.error) item.append(el("div", "error", text(event.error.message || event.error.type)));
+        if (event.reused) item.append(el("div", "muted", "Reused the stored result. The tool was not invoked again."));
+        list.append(item);
+      }
+      view.append(list);
+    }
+
+    document.getElementById("reload").addEventListener("click", () => loadList());
+    tapeSelect.addEventListener("change", () => loadTape(tapeSelect.value));
+    loadList().catch(() => { statusEl.textContent = "Could not load tapes."; });
+  </script>
+</body>
+</html>

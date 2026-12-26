@@ -30,3 +30,5 @@ Fetch `llms-full.txt` when you need the rules in one document. Fetch `spec/SPEC.
 ## Check
 
 - [Checker](src/runproof/check.py): `PYTHONPATH=src python -m runproof check <tape>`
+- [Recorder](src/runproof/recorder.py): `Run` records model calls, retrievals, and tool calls
+- [Demo](src/runproof/demo.py): `PYTHONPATH=src python -m runproof demo --out runs`
