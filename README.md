@@ -8,6 +8,8 @@ Portable records of one AI or agent run: what was sent, what ran, and what it co
 [![Spec](https://img.shields.io/badge/spec-0.1.0--draft-orange.svg)](spec/SPEC.md)
 [![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-blue.svg)](https://apsarthsumit.github.io/runproof/)
 
+![Runproof: portable records of one AI or agent run](docs/images/social-preview.png)
+
 ![Runproof local viewer showing a timeout tape](docs/images/viewer-timeout.png)
 
 Runproof is an open specification and a Python toolkit for a portable record of one AI or agent run.
