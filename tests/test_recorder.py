@@ -148,6 +148,17 @@ class RecorderTests(unittest.TestCase):
         self.assertTrue(event["empty"])
         self.assertEqual(event["hit_count"], 0)
 
+    def test_second_claim_connection_sees_the_in_flight_claim(self) -> None:
+        from runproof.claims import ClaimStore
+
+        first = ClaimStore(self.claims)
+        second = ClaimStore(self.claims)
+        self.assertIsNone(first.begin_invoke("sha256:" + ("ab" * 32)))
+        held = second.begin_invoke("sha256:" + ("ab" * 32))
+        first.close()
+        second.close()
+        self.assertEqual(held["status"], "in_flight")
+
     def test_demo_writes_valid_tapes(self) -> None:
         paths = write_demo(self.tmp.name)
         self.assertEqual(len(paths), 4)

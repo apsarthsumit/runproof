@@ -1,7 +1,7 @@
 {
   "spec": "runproof-tape",
   "spec_version": "0.1.0",
-  "run_id": "71f11cab-d34a-43b9-848f-7d8eb34babba",
+  "run_id": "0193f0a1-7c2a-7b11-8d44-2f6c1a9b0e40",
   "created_at": "2026-12-26T13:08:50Z",
   "producer": {
     "name": "runproof",
@@ -24,7 +24,7 @@
   },
   "events": [
     {
-      "event_id": "f9b6838c-0c98-47a5-840c-6097f2094445",
+      "event_id": "0193f0a1-7c2a-7b11-8d44-2f6c1a9b0e41",
       "seq": 1,
       "type": "run.start",
       "started_at": "2026-12-26T13:08:50Z",
@@ -32,7 +32,7 @@
       "status": "ok"
     },
     {
-      "event_id": "895f0d3a-d6e8-4027-a47c-f90ddd525d77",
+      "event_id": "0193f0a1-7c2a-7b11-8d44-2f6c1a9b0e42",
       "seq": 2,
       "type": "model.call",
       "started_at": "2026-12-26T13:08:50Z",
@@ -71,7 +71,7 @@
       }
     },
     {
-      "event_id": "58fadc0d-be7c-4ec5-9ea8-deeac6351855",
+      "event_id": "0193f0a1-7c2a-7b11-8d44-2f6c1a9b0e43",
       "seq": 3,
       "type": "tool.call",
       "started_at": "2026-12-26T13:08:50Z",
@@ -91,7 +91,7 @@
       }
     },
     {
-      "event_id": "03073558-72ce-4c3f-9fff-beac0d2b86cf",
+      "event_id": "0193f0a1-7c2a-7b11-8d44-2f6c1a9b0e44",
       "seq": 4,
       "type": "eval.judge",
       "started_at": "2026-12-26T13:08:50Z",
@@ -104,7 +104,7 @@
       "score": 1
     },
     {
-      "event_id": "f02eb5a3-4aa5-4c61-bc83-850993edd5f4",
+      "event_id": "0193f0a1-7c2a-7b11-8d44-2f6c1a9b0e45",
       "seq": 5,
       "type": "run.end",
       "started_at": "2026-12-26T13:08:50Z",
@@ -128,7 +128,7 @@
   "replay": {
     "mode": "recorded_tools",
     "inputs_digest": "sha256:48e38f596583259e29f345bfdd390b56bdbc58fd4dbb7cbf52236643b91bfde7",
-    "source_run_id": "7e5110ad-314d-4725-b119-121f4d5d3c28",
+    "source_run_id": "0193f0a1-7c2a-7b11-8d44-2f6c1a9b0e46",
     "comparisons": [
       {
         "event_seq": 2,

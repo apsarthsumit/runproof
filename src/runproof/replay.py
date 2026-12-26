@@ -181,6 +181,7 @@ def _replay(
                         reviewed_digest=str(event.get("reviewed_digest")),
                         reviewer=event.get("reviewer"),
                         tool_name=event.get("tool_name"),
+                        shown=True,
                     )
                 elif kind == "eval.judge":
                     run.judge(

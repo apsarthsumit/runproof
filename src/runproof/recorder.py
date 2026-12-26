@@ -205,6 +205,7 @@ class Run:
         reviewed_digest: str,
         reviewer: str | None = None,
         tool_name: str | None = None,
+        shown: bool | None = None,
     ) -> None:
         event = self._append(
             "approval",
@@ -221,8 +222,21 @@ class Run:
             "decision": decision,
             "reviewed_digest": reviewed_digest,
             "tool_name": tool_name,
-            "shown": True,
+            "shown": decision != "edit" if shown is None else shown,
         }
+
+    def confirm_edit(self, tool_name: str, arguments: dict[str, Any]) -> None:
+        """Record that the edited call was shown again before it may run."""
+        digest = reviewed_digest(tool_name, arguments)
+        action = action_id(self.run_id, tool_name, arguments)
+        approval = self._approvals.get(action)
+        if (
+            approval is None
+            or approval.get("decision") != "edit"
+            or approval.get("reviewed_digest") != digest
+        ):
+            raise ApprovalError("edited call was not the call recorded for this approval")
+        approval["shown"] = True
 
     def tool(
         self,
@@ -251,7 +265,7 @@ class Run:
             self._enforce_approval(started, name, arguments, recorded_args, digest, attempt, tool_call_id, executor)
 
         if digest:
-            claim = self.claims.get(digest)
+            claim = self.claims.begin_invoke(digest)
             if claim and claim["status"] == "completed":
                 self._tool_event(
                     started=started,
@@ -284,7 +298,8 @@ class Run:
                     },
                 )
                 raise ToolTimeout("previous tool attempt is unresolved")
-            self.claims.put(digest, "in_flight")
+            if claim and claim["status"] == "error":
+                self.claims.put(digest, "in_flight")
 
         try:
             result = fn(**arguments)

@@ -107,6 +107,9 @@ class SpecGapTests(unittest.TestCase):
         with Run(kind="agent", capture_content=True, claims_path=self.claims) as run:
             run.decide("send_email", {"to": "b@example.com"}, "edit", reviewer="ops")
             with self.assertRaises(ApprovalError):
+                run.tool("send_email", {"to": "b@example.com"}, send_email, side_effect=True, require_approval=True)
+            run.confirm_edit("send_email", {"to": "b@example.com"})
+            with self.assertRaises(ApprovalError):
                 run.tool("send_email", {"to": "a@example.com"}, send_email, side_effect=True, require_approval=True)
             result = run.tool("send_email", {"to": "b@example.com"}, send_email, side_effect=True, require_approval=True)
             tape = run.tape()

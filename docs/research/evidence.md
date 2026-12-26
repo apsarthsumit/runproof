@@ -38,7 +38,7 @@ It returned threads with 2,500 comments that are machine work queues, not human 
 
 | Failure | Source | What the record must capture |
 | --- | --- | --- |
-| Five byte-identical temperature 0 requests returned five different completions on one Qwen setup. Later comments in the same thread narrowed the cause | [vLLM #54521](https://github.com/vllm-project/vllm/issues/54521) | Model, server build, sampling settings, prompt bytes, and each output |
+| The issue reports that five byte-identical temperature 0 requests returned different completions only when the prompt was above `indexer_budget`. One table row showed 4 distinct completions out of 5 | [vLLM #54521](https://github.com/vllm-project/vllm/issues/54521) | Model, server build, sampling settings, prompt bytes, and each output |
 | Speculative decoding changed greedy output when the target was quantized | [llama.cpp #25618](https://github.com/ggml-org/llama.cpp/issues/25618) | Decoding mode and quantization of the served model |
 | Batch-dependent nondeterminism is still an open vLLM work item | [vLLM #27433](https://github.com/vllm-project/vllm/issues/27433) | Enough identity to compare two runs of the same request |
 | An MCP tool call timed out and was sent again, up to three times | [CrewAI #8932](https://github.com/crewAIInc/crewAI/issues/8932) | Whether the call was sent, and a status of unknown after timeout |

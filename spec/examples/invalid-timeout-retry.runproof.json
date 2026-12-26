@@ -60,7 +60,7 @@
       "seq": 5,
       "type": "run.end",
       "started_at": "2026-12-26T12:44:54Z",
-      "status": "ok"
+      "status": "error"
     }
   ],
   "totals": {

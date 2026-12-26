@@ -39,6 +39,35 @@ class ClaimStore:
         result = json.loads(row[1]) if row[1] is not None else None
         return {"status": row[0], "result": result}
 
+    def begin_invoke(self, action_id: str) -> dict[str, Any] | None:
+        """Store an in-flight claim, or return the claim another caller already stored.
+
+        The check and the insert happen in one immediate transaction so two
+        processes cannot both decide that the tool has not run.
+        """
+        self._conn.execute("BEGIN IMMEDIATE")
+        try:
+            row = self._conn.execute(
+                "SELECT status, result_json FROM claims WHERE action_id = ?",
+                (action_id,),
+            ).fetchone()
+            if row is not None:
+                self._conn.commit()
+                result = json.loads(row[1]) if row[1] is not None else None
+                return {"status": row[0], "result": result}
+            self._conn.execute(
+                """
+                INSERT INTO claims (action_id, status, result_json, updated_at)
+                VALUES (?, 'in_flight', NULL, ?)
+                """,
+                (action_id, now()),
+            )
+            self._conn.commit()
+            return None
+        except Exception:
+            self._conn.rollback()
+            raise
+
     def put(self, action_id: str, status: str, result: Any = None) -> None:
         payload = None if result is None else json.dumps(result)
         self._conn.execute(

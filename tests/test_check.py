@@ -97,6 +97,53 @@ class CheckTapeTests(unittest.TestCase):
         errors = check_tape(tape)
         self.assertTrue(any("totals.model_calls" in error for error in errors))
 
+    def test_l2_omitted_usage_requires_unknown_token_accounting(self) -> None:
+        tape = load("minimal-chat.runproof.json")
+        del tape["events"][1]["usage"]
+        tape["totals"]["input_tokens"] = 0
+        tape["totals"]["output_tokens"] = 0
+        tape["totals"]["cache_read_input_tokens"] = 0
+        errors = check_tape(tape)
+        self.assertTrue(any("token_accounting" in error for error in errors))
+        tape["totals"]["token_accounting"] = "unknown"
+        self.assertEqual(check_tape(tape), [])
+
+    def test_timeout_wording_and_retry_after_unknown_are_rejected(self) -> None:
+        tape = load("tool-timeout.runproof.json")
+        tape["events"][2]["status"] = "error"
+        tape["events"][2]["error"] = {
+            "type": "deadline",
+            "message": "deadline exceeded after the request was sent",
+        }
+        tape["events"][3]["status"] = "error"
+        errors = check_tape(tape)
+        self.assertTrue(any("timeout" in error for error in errors))
+
+        tape = load("tool-timeout.runproof.json")
+        retry = json.loads(json.dumps(tape["events"][2]))
+        retry["event_id"] = "0193f0a0-7c2a-7b11-8d44-2f6c1a9b0e25"
+        retry["seq"] = 4
+        retry["attempt"] = 2
+        retry["status"] = "ok"
+        retry.pop("error")
+        retry["result"] = {"sent": True}
+        tape["events"].insert(3, retry)
+        tape["events"][4]["seq"] = 5
+        tape["totals"]["tool_calls"] = 2
+        errors = check_tape(tape)
+        self.assertTrue(any("unknown" in error for error in errors))
+
+    def test_run_end_and_impossible_timestamps_are_rejected(self) -> None:
+        tape = load("tool-timeout.runproof.json")
+        tape["events"][-1]["status"] = "ok"
+        errors = check_tape(tape)
+        self.assertTrue(any("run.end" in error for error in errors))
+
+        tape = load("minimal-chat.runproof.json")
+        tape["created_at"] = "2026-99-99T99:99:99Z"
+        errors = check_tape(tape)
+        self.assertTrue(any("created_at" in error for error in errors))
+
     def test_missing_output_messages_are_rejected_when_content_is_captured(self) -> None:
         tape = load("minimal-chat.runproof.json")
         del tape["events"][1]["output_messages"]

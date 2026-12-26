@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+from datetime import datetime
 from typing import Any
 
 from runproof.jcs import canonical_json
@@ -60,7 +61,7 @@ def check_tape(tape: Any) -> list[str]:
         errors.append("spec_version must be a 0.1.x version")
     if not UUID_RE.match(str(tape.get("run_id", ""))):
         errors.append("run_id must be a lowercase UUID")
-    if not TIME_RE.match(str(tape.get("created_at", ""))):
+    if not _valid_timestamp(tape.get("created_at")):
         errors.append("created_at must be an RFC 3339 UTC timestamp")
 
     producer = tape.get("producer")
@@ -107,8 +108,10 @@ def check_tape(tape: Any) -> list[str]:
             errors.append(f"{prefix}.type is not a known event type")
         if event.get("status") not in STATUSES:
             errors.append(f"{prefix}.status is not a known status")
-        if not TIME_RE.match(str(event.get("started_at", ""))):
+        if not _valid_timestamp(event.get("started_at")):
             errors.append(f"{prefix}.started_at must be an RFC 3339 UTC timestamp")
+        if "ended_at" in event and not _valid_timestamp(event.get("ended_at")):
+            errors.append(f"{prefix}.ended_at must be an RFC 3339 UTC timestamp")
 
     if events[0].get("type") != "run.start":
         errors.append("the first event must be run.start")
@@ -125,6 +128,9 @@ def check_tape(tape: Any) -> list[str]:
     known_cost = 0.0
     cost_complete = True
     attempts: dict[str, int] = {}
+    unresolved: set[str] = set()
+    missing_usage = False
+    redacted = isinstance(privacy, dict) and bool(privacy.get("redactions"))
 
     for index, event in enumerate(events):
         if not isinstance(event, dict):
@@ -160,6 +166,8 @@ def check_tape(tape: Any) -> list[str]:
                 else:
                     if event.get("request_digest") != expected_digest:
                         errors.append(f"{prefix}.request_digest does not match the recorded request")
+            if event.get("status") == "ok" and "usage" not in event:
+                missing_usage = True
             usage = event.get("usage")
             if isinstance(usage, dict):
                 for field in (
@@ -213,7 +221,7 @@ def check_tape(tape: Any) -> list[str]:
                     recorded_id = event.get("action_id")
                     if not DIGEST_RE.match(str(recorded_id or "")):
                         errors.append(f"{prefix}.action_id must be a sha256 digest")
-                    elif "arguments" in event:
+                    elif "arguments" in event and not redacted:
                         try:
                             expected = action_id(
                                 str(tape.get("run_id")),
@@ -230,9 +238,15 @@ def check_tape(tape: Any) -> list[str]:
                     if attempt != previous + 1:
                         errors.append(f"{prefix}.attempt must be {previous + 1} for this action_id")
                     attempts[str(recorded_id)] = previous + 1
-                    if event.get("status") == "error" and _looks_like_timeout(event):
+                    if str(recorded_id) in unresolved and event.get("status") != "unknown":
                         errors.append(
-                            f"{prefix} records a timeout as error; a timeout after send must be unknown"
+                            f"{prefix} retries an action whose earlier outcome was unknown"
+                        )
+                    if event.get("status") == "unknown":
+                        unresolved.add(str(recorded_id))
+                    if event.get("status") != "unknown" and _looks_like_timeout(event):
+                        errors.append(
+                            f"{prefix} records a timeout as {event.get('status')}; a timeout after send must be unknown"
                         )
         elif kind == "approval":
             if event.get("decision") not in {"approve", "reject", "edit"}:
@@ -241,7 +255,7 @@ def check_tape(tape: Any) -> list[str]:
                 errors.append(f"{prefix}.action_id must be a sha256 digest")
             if not DIGEST_RE.match(str(event.get("reviewed_digest") or "")):
                 errors.append(f"{prefix}.reviewed_digest must be a sha256 digest")
-            else:
+            elif not redacted:
                 reviewed = _reviewed_call(events, event.get("action_id"))
                 if reviewed is not None:
                     try:
@@ -308,6 +322,13 @@ def check_tape(tape: Any) -> list[str]:
             errors.append("totals.token_accounting must be provider or unknown")
         if cache_read and accounting not in {"provider", "unknown"}:
             errors.append("totals.token_accounting is required when cache-read tokens are present")
+        if "L2" in levels and missing_usage and accounting != "unknown":
+            errors.append("totals.token_accounting must be unknown when a successful model.call omitted usage")
+
+    if events and isinstance(events[-1], dict) and events[-1].get("type") == "run.end":
+        expected_status = _run_status(events[:-1])
+        if events[-1].get("status") != expected_status:
+            errors.append(f"run.end status must be {expected_status}")
 
     if "L3" in levels and "L2" not in levels:
         errors.append("L3 requires L2")
@@ -387,4 +408,25 @@ def _looks_like_timeout(event: dict[str, Any]) -> bool:
     if not isinstance(error, dict):
         return False
     blob = f"{error.get('type', '')} {error.get('message', '')}".lower()
-    return "timeout" in blob or "timed out" in blob
+    return any(token in blob for token in ("timeout", "timed out", "deadline exceeded"))
+
+
+def _valid_timestamp(value: Any) -> bool:
+    if not isinstance(value, str) or TIME_RE.match(value) is None:
+        return False
+    try:
+        datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return True
+
+
+def _run_status(events: list[Any]) -> str:
+    statuses = {event.get("status") for event in events if isinstance(event, dict)}
+    if "unknown" in statuses:
+        return "unknown"
+    if "error" in statuses:
+        return "error"
+    if "cancelled" in statuses:
+        return "cancelled"
+    return "ok"

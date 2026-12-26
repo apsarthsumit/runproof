@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from runproof.check import check_tape
+from runproof.check import action_id, check_tape
 from runproof.demo import demo_transport, write_demo
 from runproof.diff import diff_tapes
 from runproof.recorder import ApprovalError, Run
@@ -89,6 +89,10 @@ class FinishTests(unittest.TestCase):
         tool = next(event for event in tape["events"] if event["type"] == "tool.call")
         self.assertEqual(tool["arguments"]["api_key"], "[redacted]")
         self.assertEqual(approval["action_id"], tool["action_id"])
+        self.assertEqual(
+            tool["action_id"],
+            action_id(tape["run_id"], "send_email", {"to": "a@example.com", "api_key": "sk-secretvalue"}),
+        )
         self.assertEqual(check_tape(tape), [])
 
     def test_replay_keeps_a_cancelled_tool_cancelled(self) -> None:
@@ -138,6 +142,8 @@ class FinishTests(unittest.TestCase):
         tool = next(event for event in cleaned["events"] if event["type"] == "tool.call")
         self.assertEqual(tool["arguments"]["api_key"], "[redacted]")
         self.assertTrue(cleaned["privacy"]["redactions"])
+        original = next(event for event in tape["events"] if event["type"] == "tool.call")
+        self.assertEqual(tool["action_id"], original["action_id"])
         self.assertEqual(check_tape(cleaned), [])
 
     def test_replay_uses_recorded_tools_and_detects_drift(self) -> None:

@@ -114,7 +114,9 @@ def _show(path: Path) -> int:
     print(f"kind {subject.get('kind')} {subject.get('name') or ''}".rstrip())
     print(f"events {len(tape.get('events') or [])}")
     print(f"model calls {totals.get('model_calls')} tool calls {totals.get('tool_calls')}")
-    if cost.get("complete"):
+    if not totals:
+        print("cost not recorded")
+    elif cost.get("complete"):
         print(f"cost {cost.get('currency')} {cost.get('amount')}")
     else:
         print("cost incomplete")

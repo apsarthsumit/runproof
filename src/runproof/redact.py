@@ -6,8 +6,6 @@ import copy
 import re
 from typing import Any
 
-from runproof.check import action_id, digest_json
-
 SENSITIVE_KEYS = {
     "password",
     "passwd",
@@ -28,8 +26,8 @@ REPLACEMENT = "[redacted]"
 def redact_tape(tape: dict[str, Any]) -> dict[str, Any]:
     """Return a copy with secret-looking values replaced.
 
-    Action ids are recomputed from the redacted arguments so the tape stays
-    internally consistent. The original secret is not recoverable from the file.
+    Action ids and reviewed digests stay as recorded, so a redacted tape still
+    names the same action. The original secret is not recoverable from the file.
     """
     cleaned = copy.deepcopy(tape)
     paths: list[str] = []
@@ -37,26 +35,6 @@ def redact_tape(tape: dict[str, Any]) -> dict[str, Any]:
     privacy = cleaned.setdefault("privacy", {})
     existing = privacy.get("redactions") if isinstance(privacy.get("redactions"), list) else []
     privacy["redactions"] = list(existing) + paths
-    run_id = str(cleaned.get("run_id") or "")
-    rewritten: dict[str, dict[str, Any]] = {}
-    for event in cleaned.get("events") or []:
-        if not isinstance(event, dict):
-            continue
-        if event.get("type") == "tool.call" and event.get("side_effect") is True and "arguments" in event:
-            previous = event.get("action_id")
-            event["action_id"] = action_id(run_id, str(event.get("tool_name")), event.get("arguments"))
-            if isinstance(previous, str):
-                rewritten[previous] = event
-    for event in cleaned.get("events") or []:
-        if not isinstance(event, dict) or event.get("type") != "approval":
-            continue
-        tool = rewritten.get(str(event.get("action_id") or ""))
-        if tool is None:
-            continue
-        event["action_id"] = tool["action_id"]
-        event["reviewed_digest"] = digest_json(
-            {"tool_name": tool.get("tool_name"), "arguments": tool.get("arguments") or {}}
-        )
     return cleaned
 
 
