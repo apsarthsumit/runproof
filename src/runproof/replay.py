@@ -104,6 +104,7 @@ def replay_recorded_tools(
                         action=str(event.get("action_id")),
                         reviewed_digest=str(event.get("reviewed_digest")),
                         reviewer=event.get("reviewer"),
+                        tool_name=event.get("tool_name"),
                     )
                 elif kind == "eval.judge":
                     run.judge(
@@ -135,6 +136,16 @@ def _replay_tool(run: Run, event: dict[str, Any]) -> None:
     arguments = event.get("arguments") if isinstance(event.get("arguments"), dict) else {}
     side_effect = bool(event.get("side_effect"))
     status = event.get("status")
+    if status == "cancelled":
+        error = event.get("error") if isinstance(event.get("error"), dict) else {}
+        run.record_cancelled_tool(
+            name,
+            arguments,
+            side_effect=side_effect,
+            tool_call_id=event.get("tool_call_id"),
+            message=str(error.get("message") or "recorded tool call was cancelled"),
+        )
+        return
 
     def recorded(**_kwargs: Any) -> Any:
         if status == "ok":

@@ -6,7 +6,7 @@ import copy
 import re
 from typing import Any
 
-from runproof.check import action_id
+from runproof.check import action_id, digest_json
 
 SENSITIVE_KEYS = {
     "password",
@@ -38,15 +38,25 @@ def redact_tape(tape: dict[str, Any]) -> dict[str, Any]:
     existing = privacy.get("redactions") if isinstance(privacy.get("redactions"), list) else []
     privacy["redactions"] = list(existing) + paths
     run_id = str(cleaned.get("run_id") or "")
+    rewritten: dict[str, dict[str, Any]] = {}
     for event in cleaned.get("events") or []:
         if not isinstance(event, dict):
             continue
         if event.get("type") == "tool.call" and event.get("side_effect") is True and "arguments" in event:
+            previous = event.get("action_id")
             event["action_id"] = action_id(run_id, str(event.get("tool_name")), event.get("arguments"))
-        if event.get("type") == "approval" and "reviewed_digest" in event:
-            # The reviewed digest stays as recorded. It describes what the reviewer saw
-            # before redaction only when the reviewed call itself was not redacted.
-            pass
+            if isinstance(previous, str):
+                rewritten[previous] = event
+    for event in cleaned.get("events") or []:
+        if not isinstance(event, dict) or event.get("type") != "approval":
+            continue
+        tool = rewritten.get(str(event.get("action_id") or ""))
+        if tool is None:
+            continue
+        event["action_id"] = tool["action_id"]
+        event["reviewed_digest"] = digest_json(
+            {"tool_name": tool.get("tool_name"), "arguments": tool.get("arguments") or {}}
+        )
     return cleaned
 
 

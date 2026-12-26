@@ -41,7 +41,82 @@ class FinishTests(unittest.TestCase):
         self.assertEqual(calls["n"], 0)
         tool = next(event for event in tape["events"] if event["type"] == "tool.call")
         self.assertEqual(tool["status"], "cancelled")
+        self.assertEqual(tape["events"][-1]["status"], "cancelled")
         self.assertEqual(check_tape(tape), [])
+
+    def test_approval_does_not_block_a_different_tool(self) -> None:
+        calls = {"send": 0, "charge": 0}
+
+        def send_email(to: str) -> str:
+            calls["send"] += 1
+            return f"sent to {to}"
+
+        def charge(amount: int) -> str:
+            calls["charge"] += 1
+            return f"charged {amount}"
+
+        with Run(kind="agent", capture_content=True, claims_path=self.claims) as run:
+            run.decide("send_email", {"to": "a@example.com"}, "approve", reviewer="ops")
+            self.assertEqual(
+                run.tool("send_email", {"to": "a@example.com"}, send_email, side_effect=True, require_approval=True),
+                "sent to a@example.com",
+            )
+            self.assertEqual(run.tool("charge", {"amount": 5}, charge, side_effect=True), "charged 5")
+            tape = run.tape()
+        self.assertEqual(calls, {"send": 1, "charge": 1})
+        self.assertEqual(check_tape(tape), [])
+
+    def test_redaction_keeps_approval_and_tool_on_the_same_action(self) -> None:
+        def send_email(to: str, api_key: str) -> str:
+            return "sent"
+
+        with Run(kind="agent", capture_content=True, claims_path=self.claims) as run:
+            run.decide(
+                "send_email",
+                {"to": "a@example.com", "api_key": "sk-secretvalue"},
+                "approve",
+                reviewer="ops",
+            )
+            run.tool(
+                "send_email",
+                {"to": "a@example.com", "api_key": "sk-secretvalue"},
+                send_email,
+                side_effect=True,
+                require_approval=True,
+            )
+            tape = run.tape()
+        approval = next(event for event in tape["events"] if event["type"] == "approval")
+        tool = next(event for event in tape["events"] if event["type"] == "tool.call")
+        self.assertEqual(tool["arguments"]["api_key"], "[redacted]")
+        self.assertEqual(approval["action_id"], tool["action_id"])
+        self.assertEqual(check_tape(tape), [])
+
+    def test_replay_keeps_a_cancelled_tool_cancelled(self) -> None:
+        def send_email(to: str) -> str:
+            return f"sent to {to}"
+
+        with Run(kind="agent", capture_content=True, claims_path=self.claims) as run:
+            run.chat(
+                provider="demo",
+                model="demo-small",
+                messages=[{"role": "user", "content": "Email the receipt to a@example.com"}],
+                transport=demo_transport,
+                cost={"currency": "USD", "amount": 0, "source": "price_table"},
+            )
+            run.decide("send_email", {"to": "a@example.com"}, "approve")
+            with self.assertRaises(ApprovalError):
+                run.tool(
+                    "send_email",
+                    {"to": "b@example.com"},
+                    send_email,
+                    side_effect=True,
+                    require_approval=True,
+                )
+            source = run.tape()
+        replayed = replay_recorded_tools(source, transport=demo_transport, claims_path=self.root / "cancel.sqlite")
+        tool = next(event for event in replayed["events"] if event["type"] == "tool.call")
+        self.assertEqual(tool["status"], "cancelled")
+        self.assertEqual(check_tape(replayed), [])
 
     def test_failed_judge_parse_has_no_score(self) -> None:
         with Run(kind="eval", capture_content=True, claims_path=self.claims) as run:

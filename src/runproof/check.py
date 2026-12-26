@@ -149,12 +149,27 @@ def check_tape(tape: Any) -> list[str]:
                     errors.append(f"{prefix}.{field} is required on model.call")
             if content_on and "input_messages" not in event:
                 errors.append(f"{prefix}.input_messages is required when content is captured")
+            if content_on and event.get("status") == "ok" and "output_messages" not in event:
+                errors.append(f"{prefix}.output_messages is required when content is captured")
             usage = event.get("usage")
             if "L2" in levels:
                 if isinstance(usage, dict):
-                    input_tokens += int(usage.get("input_tokens") or 0)
-                    output_tokens += int(usage.get("output_tokens") or 0)
-                    cache_read += int(usage.get("cache_read_input_tokens") or 0)
+                    for field in (
+                        "input_tokens",
+                        "output_tokens",
+                        "cache_read_input_tokens",
+                        "cache_write_input_tokens",
+                        "reasoning_output_tokens",
+                    ):
+                        if field in usage and type(usage.get(field)) is not int:
+                            errors.append(f"{prefix}.usage.{field} must be an integer")
+                    input_tokens += usage.get("input_tokens") if type(usage.get("input_tokens")) is int else 0
+                    output_tokens += usage.get("output_tokens") if type(usage.get("output_tokens")) is int else 0
+                    cache_read += (
+                        usage.get("cache_read_input_tokens")
+                        if type(usage.get("cache_read_input_tokens")) is int
+                        else 0
+                    )
                 cost = event.get("cost")
                 if isinstance(cost, dict) and isinstance(cost.get("amount"), (int, float)):
                     known_cost += float(cost["amount"])

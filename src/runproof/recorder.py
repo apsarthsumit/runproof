@@ -144,8 +144,13 @@ class Run:
             raise ValueError("decision must be approve, reject, or edit")
         digest = reviewed_digest(tool_name, arguments)
         action = action_id(self.run_id, tool_name, arguments)
-        self.record_approval(decision=decision, action=action, reviewed_digest=digest, reviewer=reviewer)
-        self._approvals[action] = {"decision": decision, "reviewed_digest": digest}
+        self.record_approval(
+            decision=decision,
+            action=action,
+            reviewed_digest=digest,
+            reviewer=reviewer,
+            tool_name=tool_name,
+        )
         return digest
 
     def record_approval(
@@ -155,6 +160,7 @@ class Run:
         action: str,
         reviewed_digest: str,
         reviewer: str | None = None,
+        tool_name: str | None = None,
     ) -> None:
         event = self._append(
             "approval",
@@ -165,7 +171,13 @@ class Run:
         )
         if reviewer:
             event["reviewer"] = reviewer
-        self._approvals[action] = {"decision": decision, "reviewed_digest": reviewed_digest}
+        if tool_name:
+            event["tool_name"] = tool_name
+        self._approvals[action] = {
+            "decision": decision,
+            "reviewed_digest": reviewed_digest,
+            "tool_name": tool_name,
+        }
 
     def tool(
         self,
@@ -190,7 +202,7 @@ class Run:
             attempt = self._attempts.get(key, 0) + 1
             self._attempts[key] = attempt
 
-        if require_approval or (side_effect and self._approvals):
+        if require_approval or self._tool_is_gated(name):
             self._enforce_approval(started, name, arguments, recorded_args, digest, attempt, tool_call_id, executor)
 
         if digest:
@@ -313,6 +325,8 @@ class Run:
                 status = "unknown"
             elif "error" in statuses:
                 status = "error"
+            elif "cancelled" in statuses:
+                status = "cancelled"
             else:
                 status = "ok"
         self._append("run.end", status=status)
@@ -396,6 +410,41 @@ class Run:
         target.write_text(json.dumps(self.tape(redact=redact), indent=2) + "\n", encoding="utf-8")
         return target
 
+    def _tool_is_gated(self, name: str) -> bool:
+        return any(item.get("tool_name") == name for item in self._approvals.values())
+
+    def record_cancelled_tool(
+        self,
+        name: str,
+        arguments: dict[str, Any],
+        *,
+        side_effect: bool,
+        tool_call_id: str | None = None,
+        message: str = "call refused because it was not approved as shown",
+    ) -> None:
+        started = now()
+        recorded_args = arguments if self.capture_content else None
+        digest = action_id(self.run_id, name, arguments) if side_effect else None
+        if digest:
+            attempt = self._attempts.get(digest, 0) + 1
+            self._attempts[digest] = attempt
+        else:
+            key = f"read:{name}:{digest_json(arguments)}"
+            attempt = self._attempts.get(key, 0) + 1
+            self._attempts[key] = attempt
+        self._tool_event(
+            started=started,
+            status="cancelled",
+            name=name,
+            arguments=recorded_args,
+            side_effect=side_effect,
+            digest=digest,
+            attempt=attempt,
+            tool_call_id=tool_call_id,
+            executor="client",
+            error={"type": "approval", "message": message},
+        )
+
     def _enforce_approval(
         self,
         started: str,
@@ -409,7 +458,9 @@ class Run:
     ) -> None:
         current = reviewed_digest(name, arguments)
         approved = any(
-            item.get("decision") == "approve" and item.get("reviewed_digest") == current
+            item.get("decision") == "approve"
+            and item.get("reviewed_digest") == current
+            and item.get("tool_name") in {None, name}
             for item in self._approvals.values()
         )
         if not approved:
