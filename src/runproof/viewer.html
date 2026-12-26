@@ -118,12 +118,29 @@
         if (event.arguments) item.append(el("pre", "", JSON.stringify(event.arguments, null, 2)));
         if (event.result != null) item.append(el("pre", "", JSON.stringify(event.result, null, 2)));
         if (event.query) item.append(el("pre", "", event.query));
+        if (event.decision) item.append(el("div", "muted", "Decision: " + event.decision + (event.reviewer ? " by " + event.reviewer : "")));
+        if (event.metric) item.append(el("div", "muted", "Metric: " + event.metric + (event.score != null ? " · score " + event.score : "")));
+        if (event.raw_output) item.append(el("pre", "", event.raw_output));
         if (event.empty) item.append(el("div", "error", "Retrieval returned no documents."));
         if (event.error) item.append(el("div", "error", text(event.error.message || event.error.type)));
         if (event.reused) item.append(el("div", "muted", "Reused the stored result. The tool was not invoked again."));
         list.append(item);
       }
       view.append(list);
+      if (tape.replay && Array.isArray(tape.replay.comparisons)) {
+        const heading = el("p", "", "Replay comparisons");
+        view.append(heading);
+        for (const comparison of tape.replay.comparisons) {
+          const line = comparison.equal
+            ? "Event " + comparison.event_seq + " " + comparison.field + " matched the original run."
+            : "Event " + comparison.event_seq + " " + comparison.field + " changed.";
+          view.append(el("div", comparison.equal ? "muted" : "error", line));
+        }
+      }
+      const redactions = tape.privacy && tape.privacy.redactions ? tape.privacy.redactions : [];
+      if (redactions.length) {
+        view.append(el("p", "muted", "Redacted paths: " + redactions.join(", ")));
+      }
     }
 
     document.getElementById("reload").addEventListener("click", () => loadList());

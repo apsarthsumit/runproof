@@ -7,6 +7,7 @@ Use this skill when you need to record, check, or explain one AI or agent run.
 1. Read `llms.txt`.
 2. Read `spec/SPEC.md` before emitting a tape.
 3. Validate with `PYTHONPATH=src python -m runproof check <file>`.
+4. To see whether a later run drifted, replay with recorded tool results: `PYTHONPATH=src python -m runproof replay <file> --demo --out runs/replay.runproof.json`.
 
 ## Rules
 
@@ -15,6 +16,7 @@ Use this skill when you need to record, check, or explain one AI or agent run.
 - If a side-effecting tool request was sent and the outcome is unknown, set `status` to `unknown`. Do not retry it as if it failed.
 - Sum cost across model calls. If any call has unknown cost, set `totals.cost.complete` to false.
 - Do not capture prompt content unless the operator opted in.
+- Replay with recorded tools. Do not call the original side-effecting tool again.
 
 ## Output
 

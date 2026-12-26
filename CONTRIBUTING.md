@@ -11,6 +11,7 @@ Runproof accepts changes to the specification, schema, examples, and checker.
 
 ```bash
 PYTHONPATH=src python -m unittest discover -s tests
+PYTHONPATH=src python -m runproof check spec/examples/replay.runproof.json
 ```
 
 ## Developer Certificate of Origin

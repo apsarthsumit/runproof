@@ -165,30 +165,47 @@ def check_tape(tape: Any) -> list[str]:
                 errors.append(f"{prefix}.hit_count must be a non-negative integer")
             if event.get("empty") is not (event.get("hit_count") == 0):
                 errors.append(f"{prefix}.empty must be true exactly when hit_count is 0")
+            if content_on and "query" not in event:
+                errors.append(f"{prefix}.query is required when content is captured")
         elif kind == "tool.call":
             tool_calls += 1
             if not event.get("tool_name"):
                 errors.append(f"{prefix}.tool_name is required")
+            if content_on and "arguments" not in event:
+                errors.append(f"{prefix}.arguments is required when content is captured")
             if "L3" in levels:
                 if not isinstance(event.get("side_effect"), bool):
                     errors.append(f"{prefix}.side_effect must be a boolean at L3")
+                if not isinstance(event.get("attempt"), int) or event.get("attempt") < 1:
+                    errors.append(f"{prefix}.attempt must be an integer starting at 1 at L3")
                 if event.get("side_effect") is True:
-                    expected = action_id(
-                        str(tape.get("run_id")),
-                        str(event.get("tool_name")),
-                        event.get("arguments"),
-                    )
-                    if event.get("action_id") != expected:
-                        errors.append(f"{prefix}.action_id does not match the canonical action digest")
+                    recorded_id = event.get("action_id")
+                    if not DIGEST_RE.match(str(recorded_id or "")):
+                        errors.append(f"{prefix}.action_id must be a sha256 digest")
+                    elif "arguments" in event:
+                        expected = action_id(
+                            str(tape.get("run_id")),
+                            str(event.get("tool_name")),
+                            event.get("arguments"),
+                        )
+                        if recorded_id != expected:
+                            errors.append(f"{prefix}.action_id does not match the canonical action digest")
                     attempt = event.get("attempt")
-                    previous = attempts.get(str(event.get("action_id")), 0)
+                    previous = attempts.get(str(recorded_id), 0)
                     if attempt != previous + 1:
                         errors.append(f"{prefix}.attempt must be {previous + 1} for this action_id")
-                    attempts[str(event.get("action_id"))] = previous + 1
+                    attempts[str(recorded_id)] = previous + 1
                     if event.get("status") == "error" and _looks_like_timeout(event):
                         errors.append(
                             f"{prefix} records a timeout as error; a timeout after send must be unknown"
                         )
+        elif kind == "approval":
+            if event.get("decision") not in {"approve", "reject", "edit"}:
+                errors.append(f"{prefix}.decision must be approve, reject, or edit")
+            if not DIGEST_RE.match(str(event.get("action_id") or "")):
+                errors.append(f"{prefix}.action_id must be a sha256 digest")
+            if not DIGEST_RE.match(str(event.get("reviewed_digest") or "")):
+                errors.append(f"{prefix}.reviewed_digest must be a sha256 digest")
         elif kind == "eval.judge":
             if event.get("parse_status") not in {"ok", "error"}:
                 errors.append(f"{prefix}.parse_status must be ok or error")
@@ -226,8 +243,36 @@ def check_tape(tape: Any) -> list[str]:
     if "L4" in levels:
         if "L3" not in levels:
             errors.append("L4 requires L3")
-        if not isinstance(tape.get("replay"), dict):
+        replay = tape.get("replay")
+        if not isinstance(replay, dict):
             errors.append("replay is required at L4")
+        else:
+            if replay.get("mode") not in {"recorded_tools", "live_tools"}:
+                errors.append("replay.mode must be recorded_tools or live_tools")
+            if not DIGEST_RE.match(str(replay.get("inputs_digest") or "")):
+                errors.append("replay.inputs_digest must be a sha256 digest")
+            comparisons = replay.get("comparisons")
+            if not isinstance(comparisons, list):
+                errors.append("replay.comparisons must be an array")
+            else:
+                for index, comparison in enumerate(comparisons):
+                    cprefix = f"replay.comparisons[{index}]"
+                    if not isinstance(comparison, dict):
+                        errors.append(f"{cprefix} must be an object")
+                        continue
+                    if not isinstance(comparison.get("event_seq"), int):
+                        errors.append(f"{cprefix}.event_seq must be an integer")
+                    if not comparison.get("field"):
+                        errors.append(f"{cprefix}.field is required")
+                    if not isinstance(comparison.get("equal"), bool):
+                        errors.append(f"{cprefix}.equal must be a boolean")
+
+    otel = tape.get("otel")
+    if isinstance(otel, dict):
+        if "trace_id" in otel and not re.fullmatch(r"[0-9a-f]{32}", str(otel.get("trace_id"))):
+            errors.append("otel.trace_id must be 32 lowercase hex characters")
+        if "span_id" in otel and not re.fullmatch(r"[0-9a-f]{16}", str(otel.get("span_id"))):
+            errors.append("otel.span_id must be 16 lowercase hex characters")
 
     return errors
 

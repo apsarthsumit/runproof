@@ -363,7 +363,7 @@ flowchart TB
   Root --> Spec[spec/SPEC.md]
   Root --> Schema[spec/schema]
   Root --> Examples[spec/examples]
-  Root --> Checker[src/runproof]
+  Root --> Checker[src/runproof recorder, checker, replay]
   Root --> Tests[tests]
   Root --> Research[docs/research]
   Root --> Arch[docs/architecture.md]

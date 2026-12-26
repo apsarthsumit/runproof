@@ -324,6 +324,7 @@ A digest proves that two JSON values were the same after canonicalization. It do
 
 A minimal L1 tape is `spec/examples/minimal-chat.runproof.json`.
 An L3 tape with an unknown tool outcome is `spec/examples/tool-timeout.runproof.json`.
+An L4 replay tape is `spec/examples/replay.runproof.json`.
 
 ## 16. Changes
 

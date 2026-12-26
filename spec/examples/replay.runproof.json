@@ -1,0 +1,142 @@
+{
+  "spec": "runproof-tape",
+  "spec_version": "0.1.0",
+  "run_id": "71f11cab-d34a-43b9-848f-7d8eb34babba",
+  "created_at": "2026-12-26T13:08:50Z",
+  "producer": {
+    "name": "runproof",
+    "version": "0.1.0"
+  },
+  "conformance": [
+    "L1",
+    "L2",
+    "L3",
+    "L4"
+  ],
+  "subject": {
+    "kind": "agent",
+    "name": "order-agent",
+    "agent_name": "order-agent"
+  },
+  "privacy": {
+    "content_captured": true,
+    "redactions": []
+  },
+  "events": [
+    {
+      "event_id": "f9b6838c-0c98-47a5-840c-6097f2094445",
+      "seq": 1,
+      "type": "run.start",
+      "started_at": "2026-12-26T13:08:50Z",
+      "ended_at": "2026-12-26T13:08:50Z",
+      "status": "ok"
+    },
+    {
+      "event_id": "895f0d3a-d6e8-4027-a47c-f90ddd525d77",
+      "seq": 2,
+      "type": "model.call",
+      "started_at": "2026-12-26T13:08:50Z",
+      "ended_at": "2026-12-26T13:08:50Z",
+      "status": "ok",
+      "provider": "demo",
+      "request_model": "demo-small",
+      "operation": "chat",
+      "input_messages": [
+        {
+          "role": "user",
+          "content": "Look up order A-19."
+        }
+      ],
+      "output_messages": [
+        {
+          "role": "assistant",
+          "content": "Order A-19 totals 42.00."
+        }
+      ],
+      "request_digest": "sha256:9ac137e5ac3b8d28c2f01b04c78e27f1229fa56be4b33c9a9448e5d61ac6457c",
+      "usage": {
+        "input_tokens": 18,
+        "output_tokens": 12,
+        "cache_read_input_tokens": 0
+      },
+      "response_id": "demo-response",
+      "response_model": "demo-small",
+      "finish_reasons": [
+        "stop"
+      ],
+      "cost": {
+        "currency": "USD",
+        "amount": 0,
+        "source": "price_table"
+      }
+    },
+    {
+      "event_id": "58fadc0d-be7c-4ec5-9ea8-deeac6351855",
+      "seq": 3,
+      "type": "tool.call",
+      "started_at": "2026-12-26T13:08:50Z",
+      "ended_at": "2026-12-26T13:08:50Z",
+      "status": "ok",
+      "tool_name": "lookup_order",
+      "side_effect": false,
+      "executor": "client",
+      "attempt": 1,
+      "tool_call_id": "call_lookup",
+      "arguments": {
+        "order_id": "A-19"
+      },
+      "result": {
+        "order_id": "A-19",
+        "total": "42.00"
+      }
+    },
+    {
+      "event_id": "03073558-72ce-4c3f-9fff-beac0d2b86cf",
+      "seq": 4,
+      "type": "eval.judge",
+      "started_at": "2026-12-26T13:08:50Z",
+      "ended_at": "2026-12-26T13:08:50Z",
+      "status": "ok",
+      "metric": "groundedness",
+      "parse_status": "ok",
+      "judge_model": "demo-small",
+      "raw_output": "score: 1",
+      "score": 1
+    },
+    {
+      "event_id": "f02eb5a3-4aa5-4c61-bc83-850993edd5f4",
+      "seq": 5,
+      "type": "run.end",
+      "started_at": "2026-12-26T13:08:50Z",
+      "ended_at": "2026-12-26T13:08:50Z",
+      "status": "ok"
+    }
+  ],
+  "totals": {
+    "model_calls": 1,
+    "tool_calls": 1,
+    "input_tokens": 18,
+    "output_tokens": 12,
+    "cache_read_input_tokens": 0,
+    "token_accounting": "provider",
+    "cost": {
+      "currency": "USD",
+      "amount": 0.0,
+      "complete": true
+    }
+  },
+  "replay": {
+    "mode": "recorded_tools",
+    "inputs_digest": "sha256:48e38f596583259e29f345bfdd390b56bdbc58fd4dbb7cbf52236643b91bfde7",
+    "source_run_id": "7e5110ad-314d-4725-b119-121f4d5d3c28",
+    "comparisons": [
+      {
+        "event_seq": 2,
+        "field": "output_messages",
+        "equal": true,
+        "left_digest": "sha256:0c22eba84782a7db933f9352fa6b43cc2b5007ba8acfa4b20c7be1bc0dcbc020",
+        "right_digest": "sha256:0c22eba84782a7db933f9352fa6b43cc2b5007ba8acfa4b20c7be1bc0dcbc020"
+      }
+    ]
+  }
+}

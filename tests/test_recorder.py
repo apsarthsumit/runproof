@@ -89,6 +89,14 @@ class RecorderTests(unittest.TestCase):
         self.assertEqual(tape["events"][-1]["status"], "unknown")
         self.assertEqual(check_tape(tape), [])
 
+    def test_content_off_side_effect_still_checks(self) -> None:
+        with Run(kind="agent", capture_content=False, claims_path=self.claims) as run:
+            run.tool("charge", {"amount": 4}, lambda amount: "ok", side_effect=True)
+            tape = run.tape()
+        tool = next(event for event in tape["events"] if event["type"] == "tool.call")
+        self.assertNotIn("arguments", tool)
+        self.assertEqual(check_tape(tape), [])
+
     def test_empty_retrieval_is_recorded(self) -> None:
         with Run(kind="rag", capture_content=True, claims_path=self.claims) as run:
             run.retrieval("refund", [])
@@ -99,7 +107,7 @@ class RecorderTests(unittest.TestCase):
 
     def test_demo_writes_valid_tapes(self) -> None:
         paths = write_demo(self.tmp.name)
-        self.assertEqual(len(paths), 2)
+        self.assertEqual(len(paths), 4)
         for path in paths:
             tape = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual(check_tape(tape), [])

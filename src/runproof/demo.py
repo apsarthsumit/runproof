@@ -2,24 +2,32 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from runproof.recorder import Run, ToolTimeout
+from runproof.replay import replay_recorded_tools
 
 
-def _transport(*, model: str, messages: list, sampling: dict) -> dict:
-    last = messages[-1]["content"] if messages else ""
-    if "receipt" in last.lower():
-        content = "I will email the receipt."
+def demo_transport(*, model: str, messages: list, sampling: dict) -> dict:
+    last = ""
+    if messages:
+        content = messages[-1].get("content")
+        last = content if isinstance(content, str) else ""
+    lowered = last.lower()
+    if "receipt" in lowered:
+        text = "I will email the receipt."
+    elif "order" in lowered:
+        text = "Order A-19 totals 42.00."
     else:
-        content = "Refunds are available within 30 days of purchase."
+        text = "Refunds are available within 30 days of purchase."
     return {
         "id": "demo-response",
         "model": model,
         "choices": [
             {
                 "finish_reason": "stop",
-                "message": {"role": "assistant", "content": content},
+                "message": {"role": "assistant", "content": text},
             }
         ],
         "usage": {"prompt_tokens": 18, "completion_tokens": 12},
@@ -44,7 +52,7 @@ def write_demo(directory: str | Path) -> list[Path]:
             provider="demo",
             model="demo-small",
             messages=[{"role": "user", "content": "Summarize the refund policy in one sentence."}],
-            transport=_transport,
+            transport=demo_transport,
             cost={"currency": "USD", "amount": 0.00002, "source": "price_table"},
         )
         run.write(chat_path)
@@ -69,7 +77,7 @@ def write_demo(directory: str | Path) -> list[Path]:
             provider="demo",
             model="demo-small",
             messages=[{"role": "user", "content": "Email the receipt to a@example.com"}],
-            transport=_transport,
+            transport=demo_transport,
             cost={"currency": "USD", "amount": 0, "source": "price_table"},
         )
         try:
@@ -95,4 +103,42 @@ def write_demo(directory: str | Path) -> list[Path]:
         run.retrieval("refund policy", [])
         run.write(timeout_path)
 
-    return [chat_path, timeout_path]
+    def lookup_order(order_id: str) -> dict:
+        return {"order_id": order_id, "total": "42.00"}
+
+    agent_path = root / "agent.runproof.json"
+    with Run(
+        kind="agent",
+        name="order-agent",
+        agent_name="order-agent",
+        capture_content=True,
+        claims_path=claims,
+    ) as run:
+        run.chat(
+            provider="demo",
+            model="demo-small",
+            messages=[{"role": "user", "content": "Look up order A-19."}],
+            transport=demo_transport,
+            cost={"currency": "USD", "amount": 0, "source": "price_table"},
+        )
+        run.tool(
+            "lookup_order",
+            {"order_id": "A-19"},
+            lookup_order,
+            side_effect=False,
+            tool_call_id="call_lookup",
+        )
+        run.judge(
+            metric="groundedness",
+            raw_output="score: 1",
+            score=1,
+            judge_model="demo-small",
+        )
+        run.write(agent_path)
+
+    source = json.loads(agent_path.read_text(encoding="utf-8"))
+    replayed = replay_recorded_tools(source, transport=demo_transport, claims_path=root / "replay-claims.sqlite")
+    replay_path = root / "replay.runproof.json"
+    replay_path.write_text(json.dumps(replayed, indent=2) + "\n", encoding="utf-8")
+
+    return [chat_path, timeout_path, agent_path, replay_path]

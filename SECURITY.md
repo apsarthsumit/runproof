@@ -12,7 +12,7 @@ Maintainers aim to acknowledge a report within 7 days and to publish a fix or a 
 
 ## Scope
 
-This policy covers the specification text, the schema, the example tapes, and the reference checker.
+This policy covers the specification text, the schema, the example tapes, the reference checker, the recorder, replay, and the local viewer.
 
 A tape can contain prompts, tool arguments, and personal data. That content is sensitive even when the checker itself is not vulnerable. Do not attach real tapes to public reports.
 

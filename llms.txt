@@ -2,7 +2,7 @@
 
 > Runproof is an open specification for a portable record of one AI or agent run. A tape says what the model was actually sent, which tool calls ran, whether a timeout left the outcome unknown, and what the run cost.
 
-This repository is the draft spec 0.1.0, a JSON Schema, example tapes, and a Python checker. It is not a hosted observability product.
+This repository is the draft spec 0.1.0, a JSON Schema, example tapes, a Python recorder, a checker, and recorded-tool replay. It is not a hosted observability product.
 
 Fetch `llms-full.txt` when you need the rules in one document. Fetch `spec/SPEC.md` when you need the normative text.
 
@@ -19,6 +19,7 @@ Fetch `llms-full.txt` when you need the rules in one document. Fetch `spec/SPEC.
 - [Minimal chat tape](spec/examples/minimal-chat.runproof.json): Valid L2 chat run
 - [Tool timeout tape](spec/examples/tool-timeout.runproof.json): Valid L3 run whose email tool timed out after send
 - [Invalid timeout retry](spec/examples/invalid-timeout-retry.runproof.json): Must be rejected because a timeout was recorded as an error and the tool ran again
+- [Replay tape](spec/examples/replay.runproof.json): Valid L4 replay that reused a recorded tool result
 
 ## Agents
 
@@ -32,3 +33,5 @@ Fetch `llms-full.txt` when you need the rules in one document. Fetch `spec/SPEC.
 - [Checker](src/runproof/check.py): `PYTHONPATH=src python -m runproof check <tape>`
 - [Recorder](src/runproof/recorder.py): `Run` records model calls, retrievals, and tool calls
 - [Demo](src/runproof/demo.py): `PYTHONPATH=src python -m runproof demo --out runs`
+- [Replay](src/runproof/replay.py): `PYTHONPATH=src python -m runproof replay <tape> --demo --out <file>`
+- [Diff](src/runproof/diff.py): `PYTHONPATH=src python -m runproof diff <left> <right>`

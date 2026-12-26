@@ -10,12 +10,21 @@ from runproof.check import action_id, check_tape, digest_json
 from runproof.claims import ClaimStore
 from runproof.client import ModelError, chat_completions
 from runproof.ids import new_id, now
+from runproof.redact import redact_tape
 
 ToolFn = Callable[..., Any]
 
 
 class ToolTimeout(Exception):
     """Raised by a tool, or by the recorder, when the outcome after invoke is unknown."""
+
+
+class ApprovalError(Exception):
+    """Raised when a side-effecting call is refused by the approval gate."""
+
+
+def reviewed_digest(tool_name: str, arguments: Any) -> str:
+    return digest_json({"tool_name": tool_name, "arguments": {} if arguments is None else arguments})
 
 
 class Run:
@@ -30,6 +39,8 @@ class Run:
         claims_path: str | Path | None = None,
         producer_name: str = "runproof",
         producer_version: str = "0.1.0",
+        trace_id: str | None = None,
+        span_id: str | None = None,
     ) -> None:
         if kind not in {"chat", "rag", "agent", "eval"}:
             raise ValueError("kind must be chat, rag, agent, or eval")
@@ -41,9 +52,12 @@ class Run:
         self.capture_content = capture_content
         self.producer_name = producer_name
         self.producer_version = producer_version
+        self.trace_id = trace_id
+        self.span_id = span_id
         self.claims = ClaimStore(claims_path or Path(".runproof") / "claims.sqlite")
         self.events: list[dict[str, Any]] = []
         self._attempts: dict[str, int] = {}
+        self._approvals: dict[str, dict[str, Any]] = {}
         self._open = True
         self._append("run.start", status="ok")
 
@@ -118,6 +132,41 @@ class Run:
             event["query"] = query
             event["hits"] = hits
 
+    def decide(
+        self,
+        tool_name: str,
+        arguments: dict[str, Any],
+        decision: str,
+        *,
+        reviewer: str | None = None,
+    ) -> str:
+        if decision not in {"approve", "reject", "edit"}:
+            raise ValueError("decision must be approve, reject, or edit")
+        digest = reviewed_digest(tool_name, arguments)
+        action = action_id(self.run_id, tool_name, arguments)
+        self.record_approval(decision=decision, action=action, reviewed_digest=digest, reviewer=reviewer)
+        self._approvals[action] = {"decision": decision, "reviewed_digest": digest}
+        return digest
+
+    def record_approval(
+        self,
+        *,
+        decision: str,
+        action: str,
+        reviewed_digest: str,
+        reviewer: str | None = None,
+    ) -> None:
+        event = self._append(
+            "approval",
+            status="ok" if decision == "approve" else "cancelled",
+            decision=decision,
+            action_id=action,
+            reviewed_digest=reviewed_digest,
+        )
+        if reviewer:
+            event["reviewer"] = reviewer
+        self._approvals[action] = {"decision": decision, "reviewed_digest": reviewed_digest}
+
     def tool(
         self,
         name: str,
@@ -127,6 +176,7 @@ class Run:
         side_effect: bool,
         tool_call_id: str | None = None,
         executor: str = "client",
+        require_approval: bool = False,
     ) -> Any:
         started = now()
         recorded_args = arguments if self.capture_content else None
@@ -135,6 +185,15 @@ class Run:
         if digest:
             attempt = self._attempts.get(digest, 0) + 1
             self._attempts[digest] = attempt
+        else:
+            key = f"read:{name}:{digest_json(arguments)}"
+            attempt = self._attempts.get(key, 0) + 1
+            self._attempts[key] = attempt
+
+        if require_approval or (side_effect and self._approvals):
+            self._enforce_approval(started, name, arguments, recorded_args, digest, attempt, tool_call_id, executor)
+
+        if digest:
             claim = self.claims.get(digest)
             if claim and claim["status"] == "completed":
                 self._tool_event(
@@ -221,6 +280,30 @@ class Run:
         )
         return result
 
+    def judge(
+        self,
+        *,
+        metric: str,
+        raw_output: str,
+        score: float | str | None = None,
+        judge_model: str | None = None,
+    ) -> None:
+        parsed = score is not None
+        event = self._append(
+            "eval.judge",
+            status="ok" if parsed else "error",
+            metric=metric,
+            parse_status="ok" if parsed else "error",
+        )
+        if judge_model:
+            event["judge_model"] = judge_model
+        if self.capture_content:
+            event["raw_output"] = raw_output
+        if parsed:
+            event["score"] = score
+        else:
+            event["error"] = {"type": "parse_error", "message": "judge output could not be parsed"}
+
     def end(self, status: str | None = None) -> None:
         if not self._open:
             return
@@ -235,7 +318,7 @@ class Run:
         self._append("run.end", status=status)
         self._open = False
 
-    def tape(self) -> dict[str, Any]:
+    def tape(self, *, redact: bool = True) -> dict[str, Any]:
         if self._open:
             self.end()
         events = self.events
@@ -246,12 +329,16 @@ class Run:
         cache_read = 0
         cost_amount = 0.0
         cost_complete = True
+        accounting = "provider"
         currency = "USD"
         for event in model_calls:
-            usage = event.get("usage") or {}
-            input_tokens += int(usage.get("input_tokens") or 0)
-            output_tokens += int(usage.get("output_tokens") or 0)
-            cache_read += int(usage.get("cache_read_input_tokens") or 0)
+            usage = event.get("usage")
+            if isinstance(usage, dict):
+                input_tokens += int(usage.get("input_tokens") or 0)
+                output_tokens += int(usage.get("output_tokens") or 0)
+                cache_read += int(usage.get("cache_read_input_tokens") or 0)
+            elif event.get("status") == "ok":
+                accounting = "unknown"
             cost = event.get("cost")
             if isinstance(cost, dict) and isinstance(cost.get("amount"), (int, float)):
                 cost_amount += float(cost["amount"])
@@ -281,7 +368,7 @@ class Run:
                 "input_tokens": input_tokens,
                 "output_tokens": output_tokens,
                 "cache_read_input_tokens": cache_read,
-                "token_accounting": "provider",
+                "token_accounting": accounting,
                 "cost": {
                     "currency": currency,
                     "amount": round(cost_amount, 8),
@@ -289,16 +376,59 @@ class Run:
                 },
             },
         }
+        if self.trace_id or self.span_id:
+            otel: dict[str, str] = {}
+            if self.trace_id:
+                otel["trace_id"] = self.trace_id
+            if self.span_id:
+                otel["span_id"] = self.span_id
+            tape["otel"] = otel
+        if redact and self.capture_content:
+            tape = redact_tape(tape)
         errors = check_tape(tape)
         if errors:
             raise RuntimeError("recorded tape failed conformance: " + "; ".join(errors))
         return tape
 
-    def write(self, path: str | Path) -> Path:
+    def write(self, path: str | Path, *, redact: bool = True) -> Path:
         target = Path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(json.dumps(self.tape(), indent=2) + "\n", encoding="utf-8")
+        target.write_text(json.dumps(self.tape(redact=redact), indent=2) + "\n", encoding="utf-8")
         return target
+
+    def _enforce_approval(
+        self,
+        started: str,
+        name: str,
+        arguments: dict[str, Any],
+        recorded_args: dict[str, Any] | None,
+        digest: str | None,
+        attempt: int,
+        tool_call_id: str | None,
+        executor: str,
+    ) -> None:
+        current = reviewed_digest(name, arguments)
+        approved = any(
+            item.get("decision") == "approve" and item.get("reviewed_digest") == current
+            for item in self._approvals.values()
+        )
+        if not approved:
+            self._tool_event(
+                started=started,
+                status="cancelled",
+                name=name,
+                arguments=recorded_args,
+                side_effect=digest is not None,
+                digest=digest,
+                attempt=attempt,
+                tool_call_id=tool_call_id,
+                executor=executor,
+                error={
+                    "type": "approval",
+                    "message": "call refused because it was not approved as shown",
+                },
+            )
+            raise ApprovalError("call refused because it was not approved as shown")
 
     def _record_response(
         self,
@@ -383,6 +513,7 @@ class Run:
             tool_name=kwargs["name"],
             side_effect=kwargs["side_effect"],
             executor=kwargs["executor"],
+            attempt=kwargs["attempt"],
         )
         event["started_at"] = kwargs["started"]
         if kwargs.get("tool_call_id"):
@@ -391,9 +522,6 @@ class Run:
             event["arguments"] = kwargs["arguments"]
         if kwargs.get("digest"):
             event["action_id"] = kwargs["digest"]
-            event["attempt"] = kwargs["attempt"]
-        elif kwargs["side_effect"] is False:
-            event["attempt"] = kwargs["attempt"]
         if kwargs.get("result") is not None:
             event["result"] = kwargs["result"]
         if kwargs.get("error"):

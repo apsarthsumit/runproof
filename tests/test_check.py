@@ -23,6 +23,9 @@ class CheckTapeTests(unittest.TestCase):
         errors = check_tape(load("invalid-timeout-retry.runproof.json"))
         self.assertTrue(any("timeout" in error for error in errors))
 
+    def test_replay_example_is_valid(self) -> None:
+        self.assertEqual(check_tape(load("replay.runproof.json")), [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -4,11 +4,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
 from runproof.check import check_tape
-from runproof.demo import write_demo
+from runproof.demo import demo_transport, write_demo
+from runproof.diff import diff_tapes
+from runproof.redact import redact_tape
+from runproof.replay import ReplayError, replay_recorded_tools
 from runproof.view import serve
 
 
@@ -29,6 +33,22 @@ def main(argv: list[str] | None = None) -> int:
     view.add_argument("--dir", default="runs")
     view.add_argument("--port", type=int, default=43127)
 
+    diff = sub.add_parser("diff", help="Compare two tapes")
+    diff.add_argument("left")
+    diff.add_argument("right")
+
+    replay = sub.add_parser("replay", help="Replay a tape with recorded tool results")
+    replay.add_argument("tape")
+    replay.add_argument("--out", required=True)
+    replay.add_argument("--demo", action="store_true", help="Use the built-in demo model")
+    replay.add_argument("--base-url")
+    replay.add_argument("--model")
+    replay.add_argument("--provider", default="openai")
+
+    redact = sub.add_parser("redact", help="Write a copy of a tape with secrets redacted")
+    redact.add_argument("tape")
+    redact.add_argument("--out", required=True)
+
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
 
     if args.command == "check":
@@ -36,13 +56,18 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "show":
         return _show(Path(args.tape))
     if args.command == "demo":
-        paths = write_demo(args.out)
-        for path in paths:
+        for path in write_demo(args.out):
             print(path)
         return 0
     if args.command == "view":
         serve(args.dir, port=args.port)
         return 0
+    if args.command == "diff":
+        return _diff(Path(args.left), Path(args.right))
+    if args.command == "replay":
+        return _replay(args)
+    if args.command == "redact":
+        return _redact(Path(args.tape), Path(args.out))
     return 2
 
 
@@ -86,11 +111,73 @@ def _show(path: Path) -> int:
         print(f"cost {cost.get('currency')} {cost.get('amount')}")
     else:
         print("cost incomplete")
+    replay = tape.get("replay")
+    if isinstance(replay, dict):
+        changed = [item for item in replay.get("comparisons") or [] if not item.get("equal")]
+        print(f"replay {replay.get('mode')} changed outputs {len(changed)}")
     for event in tape.get("events") or []:
         label = event.get("type")
         status = event.get("status")
-        extra = event.get("tool_name") or event.get("request_model") or ""
+        extra = event.get("tool_name") or event.get("request_model") or event.get("metric") or ""
         print(f"{event.get('seq')}. {label} {status} {extra}".rstrip())
+    return 0
+
+
+def _diff(left_path: Path, right_path: Path) -> int:
+    left = _load(left_path)
+    right = _load(right_path)
+    if left is None or right is None:
+        return 2
+    changes = diff_tapes(left, right)
+    if not changes:
+        print("tapes match")
+        return 0
+    for change in changes:
+        print(f"{change['event_seq']}. {change['field']} changed")
+    return 1
+
+
+def _replay(args: argparse.Namespace) -> int:
+    tape = _load(Path(args.tape))
+    if tape is None:
+        return 2
+    try:
+        if args.demo:
+            replayed = replay_recorded_tools(tape, transport=demo_transport)
+        else:
+            if not args.base_url or not args.model:
+                print("replay needs --demo or both --base-url and --model", file=sys.stderr)
+                return 2
+            replayed = replay_recorded_tools(
+                tape,
+                provider=args.provider,
+                model=args.model,
+                base_url=args.base_url,
+                api_key=os.environ.get("RUNPROOF_API_KEY"),
+            )
+    except ReplayError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(replayed, indent=2) + "\n", encoding="utf-8")
+    print(out)
+    return 0
+
+
+def _redact(path: Path, out: Path) -> int:
+    tape = _load(path)
+    if tape is None:
+        return 2
+    cleaned = redact_tape(tape)
+    errors = check_tape(cleaned)
+    if errors:
+        for error in errors:
+            print(error)
+        return 1
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(cleaned, indent=2) + "\n", encoding="utf-8")
+    print(out)
     return 0
 
 

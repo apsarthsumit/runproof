@@ -1,33 +1,44 @@
 # Runproof
 
-Runproof is an open specification for a portable record of one AI or agent run.
+Runproof is an open specification and a Python toolkit for a portable record of one AI or agent run.
 
-A tape answers four questions after something feels wrong:
+A tape answers these questions after something feels wrong:
 
 1. What did the model actually see?
 2. Did this tool call finish, fail, or end with an unknown outcome?
 3. Did the same action run twice?
 4. What did the run cost, including cache reads?
+5. If the run is repeated, which outputs changed?
 
-The format is meant to be emitted by a company's own agent, gateway, or evaluation job, and checked by anyone else. The reference checker is Python. The tape itself is JSON, so other languages can implement it.
+The format is meant to be emitted by a company's own agent, gateway, or evaluation job, and checked by anyone else. The reference implementation is Python. The tape itself is JSON, so other languages can implement it.
 
 ## Status
 
-Spec `0.1.0` is a draft. This repository includes the specification, a Python recorder, a conformance checker, and a local viewer.
+Spec `0.1.0` is a draft. This repository includes the specification, recorder, conformance checker, replay, diff, redaction, and a local viewer.
+
+## Install
+
+```bash
+python -m pip install .
+```
+
+From a checkout, the same commands work with `PYTHONPATH=src python -m runproof`.
 
 ## Record and inspect a run
 
 ```bash
-PYTHONPATH=src python -m runproof demo --out runs
-PYTHONPATH=src python -m runproof check runs/timeout.runproof.json
-PYTHONPATH=src python -m runproof show runs/timeout.runproof.json
-PYTHONPATH=src python -m runproof view --dir runs --port 43127
-PYTHONPATH=src python -m unittest discover -s tests
+runproof demo --out runs
+runproof check runs/timeout.runproof.json
+runproof show runs/replay.runproof.json
+runproof diff runs/agent.runproof.json runs/replay.runproof.json
+runproof replay runs/agent.runproof.json --demo --out runs/replay-again.runproof.json
+runproof view --dir runs --port 43127
+python -m unittest discover -s tests
 ```
 
-The demo needs no API key. It writes a chat tape and an agent tape whose email tool times out and is not sent again.
+The demo needs no API key. It writes a chat tape, an agent tape whose email tool times out and is not sent again, an order-lookup tape, and a replay of that lookup that reuses the recorded tool result.
 
-To record a live OpenAI-compatible call, create a `Run` and pass `base_url`. Content capture stays off until you set `capture_content=True`.
+To record a live OpenAI-compatible call, create a `Run` and pass `base_url`. Content capture stays off until you set `capture_content=True`. Captured tapes are redacted before they are written.
 
 ```python
 from runproof import Run
@@ -41,6 +52,22 @@ with Run(kind="chat", name="support-reply", capture_content=True) as run:
         api_key=None,  # pass the key from your own environment
     )
     run.write("runs/live.runproof.json")
+```
+
+A side-effecting tool can be gated on an approval. If the call that is about to run does not match what was approved, Runproof refuses it and does not invoke the tool.
+
+```python
+run.decide("send_email", {"to": "a@example.com"}, "approve", reviewer="ops")
+run.tool("send_email", {"to": "a@example.com"}, send_email, side_effect=True, require_approval=True)
+```
+
+Replay calls the model again and feeds tool results from the tape. It does not repeat side effects. A live replay reads the API key from `RUNPROOF_API_KEY` when that variable is set.
+
+```bash
+runproof replay runs/live.runproof.json \
+  --base-url https://api.openai.com/v1 \
+  --model gpt-4.1-mini \
+  --out runs/live-replay.runproof.json
 ```
 
 ## For agents

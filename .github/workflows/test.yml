@@ -1,0 +1,24 @@
+name: test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check example tapes and run tests
+        run: |
+          PYTHONPATH=src python -m runproof check spec/examples/minimal-chat.runproof.json
+          PYTHONPATH=src python -m runproof check spec/examples/tool-timeout.runproof.json
+          PYTHONPATH=src python -m runproof check spec/examples/replay.runproof.json
+          PYTHONPATH=src python -m unittest discover -s tests
+          if PYTHONPATH=src python -m runproof check spec/examples/invalid-timeout-retry.runproof.json; then
+            echo "invalid tape was accepted"
+            exit 1
+          fi
