@@ -97,6 +97,28 @@ class RecorderTests(unittest.TestCase):
         self.assertNotIn("arguments", tool)
         self.assertEqual(check_tape(tape), [])
 
+    def test_unserializable_tool_result_is_recorded_as_unknown(self) -> None:
+        class Obj:
+            pass
+
+        calls = {"n": 0}
+
+        def charge(amount: int) -> Obj:
+            calls["n"] += 1
+            return Obj()
+
+        with Run(kind="agent", capture_content=True, claims_path=self.claims) as run:
+            with self.assertRaises(ToolTimeout):
+                run.tool("charge", {"amount": 1}, charge, side_effect=True)
+            with self.assertRaises(ToolTimeout):
+                run.tool("charge", {"amount": 1}, charge, side_effect=True)
+            tape = run.tape()
+        self.assertEqual(calls["n"], 1)
+        tools = [event for event in tape["events"] if event["type"] == "tool.call"]
+        self.assertEqual(tools[0]["status"], "unknown")
+        self.assertEqual(tools[0]["error"]["type"], "unserializable_result")
+        self.assertEqual(check_tape(tape), [])
+
     def test_empty_retrieval_is_recorded(self) -> None:
         with Run(kind="rag", capture_content=True, claims_path=self.claims) as run:
             run.retrieval("refund", [])

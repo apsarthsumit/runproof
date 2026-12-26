@@ -307,6 +307,27 @@ class Run:
             )
             raise
 
+        try:
+            json.dumps(result)
+        except (TypeError, ValueError) as exc:
+            if digest:
+                self.claims.put(digest, "unknown")
+            self._tool_event(
+                started=started,
+                status="unknown",
+                name=name,
+                arguments=recorded_args,
+                side_effect=side_effect,
+                digest=digest,
+                attempt=attempt,
+                tool_call_id=tool_call_id,
+                executor=executor,
+                error={
+                    "type": "unserializable_result",
+                    "message": f"tool completed but the result could not be stored: {exc}",
+                },
+            )
+            raise ToolTimeout("tool completed but the result could not be stored") from exc
         if digest:
             self.claims.put(digest, "completed", result)
         self._tool_event(

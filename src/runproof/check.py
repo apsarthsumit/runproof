@@ -162,13 +162,18 @@ def check_tape(tape: Any) -> list[str]:
                         else 0
                     )
                 cost = event.get("cost")
-                if isinstance(cost, dict) and isinstance(cost.get("amount"), (int, float)):
-                    known_cost += float(cost["amount"])
+                amount = cost.get("amount") if isinstance(cost, dict) else None
+                if isinstance(cost, dict) and isinstance(amount, (int, float)) and not isinstance(amount, bool):
+                    known_cost += float(amount)
                 else:
                     cost_complete = False
+            if not content_on and any(field in event for field in ("input_messages", "output_messages")):
+                errors.append(f"{prefix} contains model content while privacy.content_captured is false")
         elif kind == "retrieval":
-            if not isinstance(event.get("hit_count"), int) or event.get("hit_count") < 0:
+            if type(event.get("hit_count")) is not int or event.get("hit_count") < 0:
                 errors.append(f"{prefix}.hit_count must be a non-negative integer")
+            if not content_on and any(field in event for field in ("query", "hits")):
+                errors.append(f"{prefix} contains retrieval content while privacy.content_captured is false")
             if event.get("empty") is not (event.get("hit_count") == 0):
                 errors.append(f"{prefix}.empty must be true exactly when hit_count is 0")
             if content_on and "query" not in event:
@@ -179,10 +184,12 @@ def check_tape(tape: Any) -> list[str]:
                 errors.append(f"{prefix}.tool_name is required")
             if content_on and "arguments" not in event:
                 errors.append(f"{prefix}.arguments is required when content is captured")
+            if not content_on and any(field in event for field in ("arguments", "result")):
+                errors.append(f"{prefix} contains tool content while privacy.content_captured is false")
             if "L3" in levels:
                 if not isinstance(event.get("side_effect"), bool):
                     errors.append(f"{prefix}.side_effect must be a boolean at L3")
-                if not isinstance(event.get("attempt"), int) or event.get("attempt") < 1:
+                if type(event.get("attempt")) is not int or event.get("attempt") < 1:
                     errors.append(f"{prefix}.attempt must be an integer starting at 1 at L3")
                 if event.get("side_effect") is True:
                     recorded_id = event.get("action_id")
@@ -219,6 +226,8 @@ def check_tape(tape: Any) -> list[str]:
                 errors.append(f"{prefix} must not include a score when parse_status is error")
             if content_on and "raw_output" not in event:
                 errors.append(f"{prefix}.raw_output is required when content is captured")
+            if not content_on and "raw_output" in event:
+                errors.append(f"{prefix} contains judge content while privacy.content_captured is false")
 
     if "L2" in levels:
         totals = tape.get("totals")
