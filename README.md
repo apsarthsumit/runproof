@@ -1,5 +1,12 @@
 # Runproof
 
+Portable records of one AI or agent run: what was sent, what ran, and what it cost.
+
+[![test](https://github.com/apsarthsumit/runproof/actions/workflows/test.yml/badge.svg)](https://github.com/apsarthsumit/runproof/actions/workflows/test.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml)
+[![Spec](https://img.shields.io/badge/spec-0.1.0--draft-orange.svg)](spec/SPEC.md)
+
 Runproof is an open specification and a Python toolkit for a portable record of one AI or agent run.
 
 A tape answers these questions after something feels wrong:
@@ -19,6 +26,8 @@ Spec `0.1.0` is a draft. This repository includes the specification, recorder, c
 ## Install
 
 ```bash
+git clone https://github.com/apsarthsumit/runproof.git
+cd runproof
 python -m pip install .
 ```
 
@@ -75,6 +84,17 @@ runproof replay runs/live.runproof.json \
   --out runs/live-replay.runproof.json
 ```
 
+## What this repository contains
+
+| Path | Contents |
+| --- | --- |
+| `spec/SPEC.md` | Normative tape format and conformance levels L1 to L4 |
+| `spec/schema/tape.schema.json` | JSON Schema for spec `0.1.0` |
+| `spec/examples/` | Valid tapes and one tape the checker must reject |
+| `src/runproof/` | Recorder, checker, replay, diff, redaction, and viewer |
+| `docs/architecture.md` | Diagrams for the tape, retries, cost, replay, and checking |
+| `llms.txt` | Entry point for agents |
+
 ## For agents
 
 Start at [`llms.txt`](llms.txt). The machine-readable entry point is [`agent/discovery.json`](agent/discovery.json).
@@ -90,7 +110,12 @@ Start at [`llms.txt`](llms.txt). The machine-readable entry point is [`agent/dis
 - [Security](SECURITY.md)
 - [Contributing](CONTRIBUTING.md)
 - [Governance](GOVERNANCE.md)
+- [Changelog](CHANGELOG.md)
 
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE).
+
+## Citation
+
+If you use this specification, cite it as described in [CITATION.cff](CITATION.cff).

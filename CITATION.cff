@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+title: Runproof
+message: If you use this specification, please cite it using these metadata.
+type: software
+authors:
+  - name: Runproof contributors
+repository-code: https://github.com/apsarthsumit/runproof
+url: https://github.com/apsarthsumit/runproof
+license: Apache-2.0
+version: 0.1.0
+date-released: 2026-12-26
+abstract: >-
+  An open specification and Python toolkit for a portable record of one AI or
+  agent run, including the messages sent to the model, each tool attempt,
+  unknown outcomes after a timeout, and rolled-up cost.
+keywords:
+  - ai agents
+  - observability
+  - replay
+  - evaluation
