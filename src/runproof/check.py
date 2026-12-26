@@ -142,31 +142,49 @@ def check_tape(tape: Any) -> list[str]:
                 errors.append(f"{prefix}.output_messages is required when content is captured")
             if "request_digest" in event and not DIGEST_RE.match(str(event.get("request_digest") or "")):
                 errors.append(f"{prefix}.request_digest must be a sha256 digest")
-            usage = event.get("usage")
-            if "L2" in levels:
-                if isinstance(usage, dict):
-                    for field in (
-                        "input_tokens",
-                        "output_tokens",
-                        "cache_read_input_tokens",
-                        "cache_write_input_tokens",
-                        "reasoning_output_tokens",
-                    ):
-                        if field in usage and type(usage.get(field)) is not int:
-                            errors.append(f"{prefix}.usage.{field} must be an integer")
-                    input_tokens += usage.get("input_tokens") if type(usage.get("input_tokens")) is int else 0
-                    output_tokens += usage.get("output_tokens") if type(usage.get("output_tokens")) is int else 0
-                    cache_read += (
-                        usage.get("cache_read_input_tokens")
-                        if type(usage.get("cache_read_input_tokens")) is int
-                        else 0
+            elif (
+                "request_digest" in event
+                and "input_messages" in event
+                and not (isinstance(privacy, dict) and privacy.get("redactions"))
+            ):
+                try:
+                    expected_digest = digest_json(
+                        {
+                            "model": event.get("request_model"),
+                            "messages": event.get("input_messages"),
+                            "sampling": event.get("sampling") or {},
+                        }
                     )
-                cost = event.get("cost")
-                amount = cost.get("amount") if isinstance(cost, dict) else None
-                if isinstance(cost, dict) and isinstance(amount, (int, float)) and not isinstance(amount, bool):
-                    known_cost += float(amount)
+                except (TypeError, ValueError) as exc:
+                    errors.append(f"{prefix}.request_digest could not be recomputed: {exc}")
                 else:
-                    cost_complete = False
+                    if event.get("request_digest") != expected_digest:
+                        errors.append(f"{prefix}.request_digest does not match the recorded request")
+            usage = event.get("usage")
+            if isinstance(usage, dict):
+                for field in (
+                    "input_tokens",
+                    "output_tokens",
+                    "cache_read_input_tokens",
+                    "cache_write_input_tokens",
+                    "reasoning_output_tokens",
+                ):
+                    if field in usage and (type(usage.get(field)) is not int or usage.get(field) < 0):
+                        errors.append(f"{prefix}.usage.{field} must be a non-negative integer")
+            if isinstance(usage, dict):
+                input_tokens += usage.get("input_tokens") if type(usage.get("input_tokens")) is int else 0
+                output_tokens += usage.get("output_tokens") if type(usage.get("output_tokens")) is int else 0
+                cache_read += (
+                    usage.get("cache_read_input_tokens")
+                    if type(usage.get("cache_read_input_tokens")) is int
+                    else 0
+                )
+            cost = event.get("cost")
+            amount = cost.get("amount") if isinstance(cost, dict) else None
+            if isinstance(cost, dict) and isinstance(amount, (int, float)) and not isinstance(amount, bool):
+                known_cost += float(amount)
+            else:
+                cost_complete = False
             if not content_on and any(field in event for field in ("input_messages", "output_messages")):
                 errors.append(f"{prefix} contains model content while privacy.content_captured is false")
         elif kind == "retrieval":
@@ -196,13 +214,17 @@ def check_tape(tape: Any) -> list[str]:
                     if not DIGEST_RE.match(str(recorded_id or "")):
                         errors.append(f"{prefix}.action_id must be a sha256 digest")
                     elif "arguments" in event:
-                        expected = action_id(
-                            str(tape.get("run_id")),
-                            str(event.get("tool_name")),
-                            event.get("arguments"),
-                        )
-                        if recorded_id != expected:
-                            errors.append(f"{prefix}.action_id does not match the canonical action digest")
+                        try:
+                            expected = action_id(
+                                str(tape.get("run_id")),
+                                str(event.get("tool_name")),
+                                event.get("arguments"),
+                            )
+                        except (TypeError, ValueError) as exc:
+                            errors.append(f"{prefix}.action_id could not be recomputed: {exc}")
+                        else:
+                            if recorded_id != expected:
+                                errors.append(f"{prefix}.action_id does not match the canonical action digest")
                     attempt = event.get("attempt")
                     previous = attempts.get(str(recorded_id), 0)
                     if attempt != previous + 1:
@@ -219,9 +241,32 @@ def check_tape(tape: Any) -> list[str]:
                 errors.append(f"{prefix}.action_id must be a sha256 digest")
             if not DIGEST_RE.match(str(event.get("reviewed_digest") or "")):
                 errors.append(f"{prefix}.reviewed_digest must be a sha256 digest")
+            else:
+                reviewed = _reviewed_call(events, event.get("action_id"))
+                if reviewed is not None:
+                    try:
+                        expected_review = digest_json(
+                            {
+                                "tool_name": reviewed.get("tool_name"),
+                                "arguments": reviewed.get("arguments") if reviewed.get("arguments") is not None else {},
+                            }
+                        )
+                    except (TypeError, ValueError) as exc:
+                        errors.append(f"{prefix}.reviewed_digest could not be recomputed: {exc}")
+                    else:
+                        if event.get("reviewed_digest") != expected_review:
+                            errors.append(f"{prefix}.reviewed_digest does not match the reviewed tool call")
         elif kind == "eval.judge":
+            if not event.get("metric"):
+                errors.append(f"{prefix}.metric is required")
             if event.get("parse_status") not in {"ok", "error"}:
                 errors.append(f"{prefix}.parse_status must be ok or error")
+            if event.get("parse_status") == "ok" and "score" not in event:
+                errors.append(f"{prefix}.score is required when parse_status is ok")
+            if "score" in event and not isinstance(event.get("score"), (int, float, str)):
+                errors.append(f"{prefix}.score must be a number or a string")
+            if isinstance(event.get("score"), bool):
+                errors.append(f"{prefix}.score must be a number or a string")
             if event.get("parse_status") == "error" and "score" in event:
                 errors.append(f"{prefix} must not include a score when parse_status is error")
             if content_on and "raw_output" not in event:
@@ -229,34 +274,40 @@ def check_tape(tape: Any) -> list[str]:
             if not content_on and "raw_output" in event:
                 errors.append(f"{prefix} contains judge content while privacy.content_captured is false")
 
-    if "L2" in levels:
-        totals = tape.get("totals")
-        if not isinstance(totals, dict):
-            errors.append("totals is required at L2")
+    content_present = _content_present(events)
+    if isinstance(privacy, dict) and isinstance(privacy.get("content_captured"), bool):
+        if privacy.get("content_captured") is True and not content_present:
+            errors.append("privacy.content_captured is true but the tape contains no captured content")
+        if privacy.get("content_captured") is False and content_present:
+            errors.append("privacy.content_captured is false but the tape contains captured content")
+
+    totals = tape.get("totals")
+    if "L2" in levels and not isinstance(totals, dict):
+        errors.append("totals is required at L2")
+    if isinstance(totals, dict):
+        if totals.get("model_calls") != model_calls:
+            errors.append("totals.model_calls does not match model.call events")
+        if totals.get("tool_calls") != tool_calls:
+            errors.append("totals.tool_calls does not match tool.call events")
+        if totals.get("input_tokens") != input_tokens:
+            errors.append("totals.input_tokens does not match model.call usage")
+        if totals.get("output_tokens") != output_tokens:
+            errors.append("totals.output_tokens does not match model.call usage")
+        if totals.get("cache_read_input_tokens") != cache_read:
+            errors.append("totals.cache_read_input_tokens does not match model.call usage")
+        cost = totals.get("cost")
+        if not isinstance(cost, dict):
+            errors.append("totals.cost is required when totals are present")
         else:
-            if totals.get("model_calls") != model_calls:
-                errors.append("totals.model_calls does not match model.call events")
-            if totals.get("tool_calls") != tool_calls:
-                errors.append("totals.tool_calls does not match tool.call events")
-            if totals.get("input_tokens") != input_tokens:
-                errors.append("totals.input_tokens does not match model.call usage")
-            if totals.get("output_tokens") != output_tokens:
-                errors.append("totals.output_tokens does not match model.call usage")
-            if totals.get("cache_read_input_tokens") != cache_read:
-                errors.append("totals.cache_read_input_tokens does not match model.call usage")
-            cost = totals.get("cost")
-            if not isinstance(cost, dict):
-                errors.append("totals.cost is required at L2")
-            else:
-                if bool(cost.get("complete")) != cost_complete:
-                    errors.append("totals.cost.complete does not match known model-call costs")
-                if cost_complete and abs(float(cost.get("amount") or 0) - known_cost) > 1e-9:
-                    errors.append("totals.cost.amount does not match the sum of model-call costs")
-            accounting = totals.get("token_accounting")
-            if accounting is not None and accounting not in {"provider", "unknown"}:
-                errors.append("totals.token_accounting must be provider or unknown")
-            if cache_read and accounting not in {"provider", "unknown"}:
-                errors.append("totals.token_accounting is required when cache-read tokens are present")
+            if bool(cost.get("complete")) != cost_complete:
+                errors.append("totals.cost.complete does not match known model-call costs")
+            if cost_complete and abs(float(cost.get("amount") or 0) - known_cost) > 1e-9:
+                errors.append("totals.cost.amount does not match the sum of model-call costs")
+        accounting = totals.get("token_accounting")
+        if accounting is not None and accounting not in {"provider", "unknown"}:
+            errors.append("totals.token_accounting must be provider or unknown")
+        if cache_read and accounting not in {"provider", "unknown"}:
+            errors.append("totals.token_accounting is required when cache-read tokens are present")
 
     if "L3" in levels and "L2" not in levels:
         errors.append("L3 requires L2")
@@ -282,7 +333,7 @@ def check_tape(tape: Any) -> list[str]:
                     if not isinstance(comparison, dict):
                         errors.append(f"{cprefix} must be an object")
                         continue
-                    if not isinstance(comparison.get("event_seq"), int):
+                    if type(comparison.get("event_seq")) is not int:
                         errors.append(f"{cprefix}.event_seq must be an integer")
                     if not comparison.get("field"):
                         errors.append(f"{cprefix}.field is required")
@@ -300,6 +351,35 @@ def check_tape(tape: Any) -> list[str]:
             errors.append("otel.span_id must be 16 lowercase hex characters")
 
     return errors
+
+
+def _content_present(events: list[Any]) -> bool:
+    fields = {
+        "run.start": ("input", "input_messages"),
+        "model.call": ("input_messages", "output_messages"),
+        "retrieval": ("query", "hits"),
+        "tool.call": ("arguments", "result"),
+        "eval.judge": ("raw_output",),
+    }
+    for event in events:
+        if not isinstance(event, dict):
+            continue
+        for field in fields.get(str(event.get("type")), ()):
+            if field in event:
+                return True
+    return False
+
+
+def _reviewed_call(events: list[Any], action: Any) -> dict[str, Any] | None:
+    for event in events:
+        if (
+            isinstance(event, dict)
+            and event.get("type") == "tool.call"
+            and event.get("action_id") == action
+            and "arguments" in event
+        ):
+            return event
+    return None
 
 
 def _looks_like_timeout(event: dict[str, Any]) -> bool:

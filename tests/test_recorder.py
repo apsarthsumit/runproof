@@ -119,6 +119,27 @@ class RecorderTests(unittest.TestCase):
         self.assertEqual(tools[0]["error"]["type"], "unserializable_result")
         self.assertEqual(check_tape(tape), [])
 
+    def test_null_usage_does_not_crash_the_recorder(self) -> None:
+        def transport(*, model, messages, sampling):
+            return {
+                "choices": [{"finish_reason": "stop", "message": {"role": "assistant", "content": "ok"}}],
+                "usage": {"prompt_tokens": None, "completion_tokens": 1},
+            }
+
+        with Run(kind="chat", capture_content=True, claims_path=self.claims) as run:
+            run.chat(
+                provider="demo",
+                model="demo-small",
+                messages=[{"role": "user", "content": "hi"}],
+                transport=transport,
+                cost={"currency": "USD", "amount": 0.01, "source": "price_table"},
+            )
+            tape = run.tape()
+        usage = next(event for event in tape["events"] if event["type"] == "model.call")["usage"]
+        self.assertNotIn("input_tokens", usage)
+        self.assertEqual(usage["output_tokens"], 1)
+        self.assertEqual(check_tape(tape), [])
+
     def test_empty_retrieval_is_recorded(self) -> None:
         with Run(kind="rag", capture_content=True, claims_path=self.claims) as run:
             run.retrieval("refund", [])

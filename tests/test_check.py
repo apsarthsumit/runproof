@@ -62,6 +62,38 @@ class CheckTapeTests(unittest.TestCase):
         errors = check_tape(tape)
         self.assertTrue(any("content_captured is false" in error for error in errors))
 
+    def test_nan_arguments_are_reported_instead_of_crashing(self) -> None:
+        tape = load("tool-timeout.runproof.json")
+        tape["events"][2]["arguments"] = {"n": float("nan")}
+        errors = check_tape(tape)
+        self.assertTrue(any("action_id" in error for error in errors))
+
+    def test_judge_without_metric_or_score_is_rejected(self) -> None:
+        tape = load("minimal-chat.runproof.json")
+        tape["events"].insert(
+            2,
+            {
+                "event_id": "0193f0a0-7c2a-7b11-8d44-2f6c1a9b0e91",
+                "seq": 3,
+                "type": "eval.judge",
+                "started_at": "2026-12-26T12:40:00Z",
+                "status": "ok",
+                "parse_status": "ok",
+                "raw_output": "1",
+            },
+        )
+        tape["events"][3]["seq"] = 4
+        errors = check_tape(tape)
+        self.assertTrue(any("metric" in error for error in errors))
+        self.assertTrue(any("score" in error for error in errors))
+
+    def test_present_totals_must_match_events(self) -> None:
+        tape = load("minimal-chat.runproof.json")
+        tape["conformance"] = ["L1"]
+        tape["totals"]["model_calls"] = 99
+        errors = check_tape(tape)
+        self.assertTrue(any("totals.model_calls" in error for error in errors))
+
     def test_missing_output_messages_are_rejected_when_content_is_captured(self) -> None:
         tape = load("minimal-chat.runproof.json")
         del tape["events"][1]["output_messages"]

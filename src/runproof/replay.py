@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from runproof.check import check_tape, digest_json
+from runproof.client import ModelError
 from runproof.recorder import ApprovalError, Run, ToolTimeout
 
 Transport = Callable[..., dict[str, Any]]
@@ -189,6 +190,8 @@ def _replay(
                         judge_model=event.get("judge_model"),
                     )
             replayed_tape = run.tape(redact=False)
+    except (ModelError, RuntimeError, ToolTimeout, ApprovalError, TypeError, ValueError) as exc:
+        raise ReplayError(f"replay failed: {exc}") from exc
     finally:
         if owned_tmp is not None:
             owned_tmp.cleanup()

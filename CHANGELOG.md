@@ -10,3 +10,4 @@
 - Approvals, judge events, secret redaction, tape diff, and recorded-tool replay.
 - Approval now gates only the reviewed tool, redaction keeps approval and tool action ids aligned, and a cancelled call ends the run as cancelled.
 - Checker validates the tape schema and RFC 8785 digests. Recorder keeps returned cache-write and reasoning tokens, omits invented cache-hit usage, and can run an edited approval after the edited call is shown. Replay supports `live_tools` and preserves unknown members.
+- Checker rejects boolean counters, negative token counts, content that disagrees with `privacy.content_captured`, judge events without a metric or score, and totals that do not match the events. A tool result that cannot be stored is recorded as `unknown` and is not invoked again. CLI commands report unreadable tapes without a traceback.

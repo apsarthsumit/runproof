@@ -22,7 +22,7 @@ Spec `0.1.0` is a draft. This repository includes the specification, recorder, c
 python -m pip install .
 ```
 
-From a checkout, the same commands work with `PYTHONPATH=src python -m runproof`.
+From a checkout, the same commands work with `PYTHONPATH=src python -m runproof`. If the install succeeded but `runproof` is not on `PATH`, use `python -m runproof`.
 
 ## Record and inspect a run
 

@@ -23,6 +23,11 @@ class ApprovalError(Exception):
     """Raised when a side-effecting call is refused by the approval gate."""
 
 
+def _events_have_content(events: list[dict[str, Any]]) -> bool:
+    fields = ("input_messages", "output_messages", "arguments", "result", "query", "hits", "raw_output")
+    return any(field in event for event in events for field in fields)
+
+
 def reviewed_digest(tool_name: str, arguments: Any) -> str:
     return digest_json({"tool_name": tool_name, "arguments": {} if arguments is None else arguments})
 
@@ -37,22 +42,29 @@ def _usage_from_provider(usage_in: dict[str, Any]) -> dict[str, int] | None:
     )
     usage: dict[str, int] = {}
     if "input_tokens" in usage_in or "prompt_tokens" in usage_in:
-        usage["input_tokens"] = int(usage_in.get("input_tokens", usage_in.get("prompt_tokens")))
+        _copy_token(usage, "input_tokens", usage_in.get("input_tokens", usage_in.get("prompt_tokens")))
     if "output_tokens" in usage_in or "completion_tokens" in usage_in:
-        usage["output_tokens"] = int(usage_in.get("output_tokens", usage_in.get("completion_tokens")))
+        _copy_token(usage, "output_tokens", usage_in.get("output_tokens", usage_in.get("completion_tokens")))
     if "cache_read_input_tokens" in usage_in:
-        usage["cache_read_input_tokens"] = int(usage_in["cache_read_input_tokens"])
+        _copy_token(usage, "cache_read_input_tokens", usage_in["cache_read_input_tokens"])
     elif "cached_tokens" in details:
-        usage["cache_read_input_tokens"] = int(details["cached_tokens"])
+        _copy_token(usage, "cache_read_input_tokens", details["cached_tokens"])
     if "cache_write_input_tokens" in usage_in:
-        usage["cache_write_input_tokens"] = int(usage_in["cache_write_input_tokens"])
+        _copy_token(usage, "cache_write_input_tokens", usage_in["cache_write_input_tokens"])
     elif "cache_write_tokens" in details:
-        usage["cache_write_input_tokens"] = int(details["cache_write_tokens"])
+        _copy_token(usage, "cache_write_input_tokens", details["cache_write_tokens"])
     if "reasoning_output_tokens" in usage_in:
-        usage["reasoning_output_tokens"] = int(usage_in["reasoning_output_tokens"])
+        _copy_token(usage, "reasoning_output_tokens", usage_in["reasoning_output_tokens"])
     elif "reasoning_tokens" in completion:
-        usage["reasoning_output_tokens"] = int(completion["reasoning_tokens"])
+        _copy_token(usage, "reasoning_output_tokens", completion["reasoning_tokens"])
     return usage or None
+
+
+def _copy_token(usage: dict[str, int], field: str, value: Any) -> None:
+    if type(value) is int and value >= 0:
+        usage[field] = value
+    elif type(value) is float and value.is_integer() and value >= 0:
+        usage[field] = int(value)
 
 
 class Run:
@@ -308,7 +320,7 @@ class Run:
             raise
 
         try:
-            json.dumps(result)
+            json.dumps(result, allow_nan=False)
         except (TypeError, ValueError) as exc:
             if digest:
                 self.claims.put(digest, "unknown")
@@ -426,7 +438,10 @@ class Run:
             "producer": {"name": self.producer_name, "version": self.producer_version},
             "conformance": ["L1", "L2", "L3"],
             "subject": subject,
-            "privacy": {"content_captured": self.capture_content, "redactions": []},
+            "privacy": {
+                "content_captured": self.capture_content and _events_have_content(events),
+                "redactions": [],
+            },
             "events": events,
             "totals": {
                 "model_calls": len(model_calls),

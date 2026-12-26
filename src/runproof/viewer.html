@@ -108,6 +108,7 @@
       view.append(stats);
       const list = document.createElement("ol");
       for (const event of tape.events || []) {
+        if (!event || typeof event !== "object") continue;
         const item = document.createElement("li");
         if (event.status === "unknown") item.className = "unknown";
         item.append(el("div", "type", event.seq + ". " + event.type + " · " + event.status));

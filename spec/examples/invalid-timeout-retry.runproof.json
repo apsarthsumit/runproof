@@ -25,6 +25,7 @@
       "request_model": "qwen3",
       "operation": "chat",
       "input_messages": [{ "role": "user", "content": "Email the receipt" }],
+      "output_messages": [{ "role": "assistant", "content": "I will email the receipt." }],
       "usage": { "input_tokens": 24, "output_tokens": 16, "cache_read_input_tokens": 0 },
       "cost": { "currency": "USD", "amount": 0, "source": "price_table" }
     },

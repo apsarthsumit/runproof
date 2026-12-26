@@ -81,7 +81,7 @@ def main(argv: list[str] | None = None) -> int:
 def _load(path: Path) -> dict | None:
     try:
         tape = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         print(f"cannot read tape: {exc}", file=sys.stderr)
         return None
     if not isinstance(tape, dict):
@@ -122,7 +122,14 @@ def _show(path: Path) -> int:
     if isinstance(replay, dict):
         changed = [item for item in replay.get("comparisons") or [] if not item.get("equal")]
         print(f"replay {replay.get('mode')} changed outputs {len(changed)}")
-    for event in tape.get("events") or []:
+    events = tape.get("events")
+    if not isinstance(events, list):
+        print("events must be an array", file=sys.stderr)
+        return 1
+    for event in events:
+        if not isinstance(event, dict):
+            print("event is not an object", file=sys.stderr)
+            return 1
         label = event.get("type")
         status = event.get("status")
         extra = event.get("tool_name") or event.get("request_model") or event.get("metric") or ""
@@ -135,7 +142,11 @@ def _diff(left_path: Path, right_path: Path) -> int:
     right = _load(right_path)
     if left is None or right is None:
         return 2
-    changes = diff_tapes(left, right)
+    try:
+        changes = diff_tapes(left, right)
+    except (TypeError, ValueError) as exc:
+        print(f"cannot diff tapes: {exc}", file=sys.stderr)
+        return 1
     if not changes:
         print("tapes match")
         return 0
