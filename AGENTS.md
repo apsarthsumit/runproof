@@ -5,6 +5,7 @@ Runproof is a draft open specification for portable AI run records, plus a Pytho
 ## Read first
 
 - `llms.txt` for the file map
+- `docs/architecture.md` for the diagrams
 - `spec/SPEC.md` for the normative rules
 - `docs/research/standards.md` before renaming any OpenTelemetry attribute
 

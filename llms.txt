@@ -8,6 +8,7 @@ Fetch `llms-full.txt` when you need the rules in one document. Fetch `spec/SPEC.
 
 ## Spec
 
+- [Architecture diagrams](docs/architecture.md): Context, tape structure, tool retries, cost, replay, checker, and agent discovery
 - [Specification](spec/SPEC.md): Normative tape format, conformance levels L1 to L4, and security rules
 - [JSON Schema](spec/schema/tape.schema.json): Document shape for spec 0.1.0
 - [Standards adopted](docs/research/standards.md): RFC 2119, RFC 8785, OpenTelemetry GenAI, MCP, llms.txt

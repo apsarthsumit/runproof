@@ -28,6 +28,7 @@ Start at [`llms.txt`](llms.txt). The machine-readable entry point is [`agent/dis
 
 ## Documents
 
+- [Architecture diagrams](docs/architecture.md)
 - [Specification](spec/SPEC.md)
 - [Schema](spec/schema/tape.schema.json)
 - [Evidence](docs/research/evidence.md)

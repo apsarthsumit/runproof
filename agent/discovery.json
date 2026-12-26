@@ -8,6 +8,7 @@
   "license": "Apache-2.0",
   "fetch_first": [
     "llms.txt",
+    "docs/architecture.md",
     "spec/SPEC.md",
     "spec/schema/tape.schema.json",
     "agent/mcp-tools.json"

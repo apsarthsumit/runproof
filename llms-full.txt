@@ -48,6 +48,7 @@ The second command must succeed. `spec/examples/invalid-timeout-retry.runproof.j
 
 ## More
 
+- docs/architecture.md
 - spec/SPEC.md
 - spec/schema/tape.schema.json
 - agent/discovery.json

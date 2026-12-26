@@ -23,6 +23,8 @@ A conforming tape MUST let a second party, on another machine, answer these ques
 
 The tape is a file format. It is not a hosted service, an agent framework, a model runtime, or a replacement for OpenTelemetry or the Model Context Protocol.
 
+Architecture diagrams for this specification are in `docs/architecture.md`. Those diagrams are explanatory. This document is normative.
+
 ## 2. Conformance
 
 An implementation conforms at one or more levels. A higher level includes every requirement of the levels below it.
