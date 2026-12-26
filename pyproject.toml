@@ -1,0 +1,18 @@
+[project]
+name = "runproof"
+version = "0.1.0"
+description = "Portable records of AI and agent runs: what was sent, what ran, and what it cost."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.11"
+authors = [{ name = "Runproof contributors" }]
+
+[project.scripts]
+runproof = "runproof.__main__:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]

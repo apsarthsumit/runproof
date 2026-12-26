@@ -1,0 +1,31 @@
+# Runproof
+
+> Runproof is an open specification for a portable record of one AI or agent run. A tape says what the model was actually sent, which tool calls ran, whether a timeout left the outcome unknown, and what the run cost.
+
+This repository is the draft spec 0.1.0, a JSON Schema, example tapes, and a Python checker. It is not a hosted observability product.
+
+Fetch `llms-full.txt` when you need the rules in one document. Fetch `spec/SPEC.md` when you need the normative text.
+
+## Spec
+
+- [Specification](spec/SPEC.md): Normative tape format, conformance levels L1 to L4, and security rules
+- [JSON Schema](spec/schema/tape.schema.json): Document shape for spec 0.1.0
+- [Standards adopted](docs/research/standards.md): RFC 2119, RFC 8785, OpenTelemetry GenAI, MCP, llms.txt
+- [Evidence](docs/research/evidence.md): Public GitHub failures this format is meant to make visible
+
+## Examples
+
+- [Minimal chat tape](spec/examples/minimal-chat.runproof.json): Valid L2 chat run
+- [Tool timeout tape](spec/examples/tool-timeout.runproof.json): Valid L3 run whose email tool timed out after send
+- [Invalid timeout retry](spec/examples/invalid-timeout-retry.runproof.json): Must be rejected because a timeout was recorded as an error and the tool ran again
+
+## Agents
+
+- [Discovery document](agent/discovery.json): Machine-readable entry point
+- [MCP tool catalog](agent/mcp-tools.json): Tool descriptions for checking a tape and computing an action id
+- [Skill](skills/runproof/SKILL.md): Steps for an agent that has to emit or check a tape
+- [Agent instructions](AGENTS.md): How to work on this repository
+
+## Check
+
+- [Checker](src/runproof/check.py): `PYTHONPATH=src python -m runproof check <tape>`

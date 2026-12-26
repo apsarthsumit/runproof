@@ -1,0 +1,7 @@
+# Changelog
+
+## 0.1.0 - 2026-12-26
+
+- First draft of the Runproof tape specification.
+- JSON Schema, example tapes, and a Python conformance checker.
+- Agent discovery files: `llms.txt`, `llms-full.txt`, `agent/discovery.json`, and an MCP tool catalog.

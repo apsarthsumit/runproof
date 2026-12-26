@@ -1,0 +1,240 @@
+"""Conformance checks for Runproof tape 0.1.0.
+
+JSON Schema covers document shape. This module checks the behavioral rules
+in spec/SPEC.md that a schema cannot express.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from typing import Any
+
+UUID_RE = re.compile(
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+)
+TIME_RE = re.compile(
+    r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$"
+)
+DIGEST_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
+EVENT_TYPES = {
+    "run.start",
+    "model.call",
+    "retrieval",
+    "tool.call",
+    "approval",
+    "eval.judge",
+    "run.end",
+}
+STATUSES = {"ok", "error", "unknown", "cancelled"}
+
+
+def canonical_json(value: Any) -> bytes:
+    """RFC 8785 canonical JSON for the subset used by action ids.
+
+    Action-id inputs in this spec are objects of strings and nested JSON.
+    This serializer sorts object keys and emits no insignificant whitespace.
+    """
+    return json.dumps(
+        value,
+        ensure_ascii=False,
+        separators=(",", ":"),
+        sort_keys=True,
+        allow_nan=False,
+    ).encode("utf-8")
+
+
+def digest_json(value: Any) -> str:
+    return "sha256:" + hashlib.sha256(canonical_json(value)).hexdigest()
+
+
+def action_id(run_id: str, tool_name: str, arguments: Any) -> str:
+    return digest_json(
+        {
+            "run_id": run_id,
+            "tool_name": tool_name,
+            "arguments": {} if arguments is None else arguments,
+        }
+    )
+
+
+def check_tape(tape: Any) -> list[str]:
+    errors: list[str] = []
+    if not isinstance(tape, dict):
+        return ["tape must be a JSON object"]
+
+    if tape.get("spec") != "runproof-tape":
+        errors.append("spec must be runproof-tape")
+    version = tape.get("spec_version")
+    if not isinstance(version, str) or not version.startswith("0.1."):
+        errors.append("spec_version must be a 0.1.x version")
+    if not UUID_RE.match(str(tape.get("run_id", ""))):
+        errors.append("run_id must be a lowercase UUID")
+    if not TIME_RE.match(str(tape.get("created_at", ""))):
+        errors.append("created_at must be an RFC 3339 UTC timestamp")
+
+    producer = tape.get("producer")
+    if not isinstance(producer, dict) or not producer.get("name") or not producer.get("version"):
+        errors.append("producer.name and producer.version are required")
+
+    conformance = tape.get("conformance")
+    if not isinstance(conformance, list) or "L1" not in conformance:
+        errors.append("conformance must include L1")
+        conformance = []
+    levels = set(conformance)
+
+    subject = tape.get("subject")
+    if not isinstance(subject, dict) or subject.get("kind") not in {"chat", "rag", "agent", "eval"}:
+        errors.append("subject.kind must be chat, rag, agent, or eval")
+
+    privacy = tape.get("privacy")
+    if not isinstance(privacy, dict) or not isinstance(privacy.get("content_captured"), bool):
+        errors.append("privacy.content_captured must be a boolean")
+    elif not isinstance(privacy.get("redactions"), list):
+        errors.append("privacy.redactions must be an array")
+
+    events = tape.get("events")
+    if not isinstance(events, list) or len(events) < 2:
+        errors.append("events must contain at least run.start and run.end")
+        return errors
+
+    seen_ids: set[str] = set()
+    for index, event in enumerate(events, start=1):
+        prefix = f"events[{index - 1}]"
+        if not isinstance(event, dict):
+            errors.append(f"{prefix} must be an object")
+            continue
+        if event.get("seq") != index:
+            errors.append(f"{prefix}.seq must be {index}")
+        event_id = event.get("event_id")
+        if not UUID_RE.match(str(event_id or "")):
+            errors.append(f"{prefix}.event_id must be a lowercase UUID")
+        elif event_id in seen_ids:
+            errors.append(f"{prefix}.event_id is duplicated")
+        else:
+            seen_ids.add(event_id)
+        if event.get("type") not in EVENT_TYPES:
+            errors.append(f"{prefix}.type is not a known event type")
+        if event.get("status") not in STATUSES:
+            errors.append(f"{prefix}.status is not a known status")
+        if not TIME_RE.match(str(event.get("started_at", ""))):
+            errors.append(f"{prefix}.started_at must be an RFC 3339 UTC timestamp")
+
+    if events[0].get("type") != "run.start":
+        errors.append("the first event must be run.start")
+    if events[-1].get("type") != "run.end":
+        errors.append("the last event must be run.end")
+
+    content_on = isinstance(privacy, dict) and privacy.get("content_captured") is True
+
+    model_calls = 0
+    tool_calls = 0
+    input_tokens = 0
+    output_tokens = 0
+    cache_read = 0
+    known_cost = 0.0
+    cost_complete = True
+    attempts: dict[str, int] = {}
+
+    for index, event in enumerate(events):
+        if not isinstance(event, dict):
+            continue
+        prefix = f"events[{index}]"
+        kind = event.get("type")
+        if kind == "model.call":
+            model_calls += 1
+            for field in ("provider", "request_model", "operation"):
+                if not event.get(field):
+                    errors.append(f"{prefix}.{field} is required on model.call")
+            if content_on and "input_messages" not in event:
+                errors.append(f"{prefix}.input_messages is required when content is captured")
+            usage = event.get("usage")
+            if "L2" in levels:
+                if isinstance(usage, dict):
+                    input_tokens += int(usage.get("input_tokens") or 0)
+                    output_tokens += int(usage.get("output_tokens") or 0)
+                    cache_read += int(usage.get("cache_read_input_tokens") or 0)
+                cost = event.get("cost")
+                if isinstance(cost, dict) and isinstance(cost.get("amount"), (int, float)):
+                    known_cost += float(cost["amount"])
+                else:
+                    cost_complete = False
+        elif kind == "retrieval":
+            if not isinstance(event.get("hit_count"), int) or event.get("hit_count") < 0:
+                errors.append(f"{prefix}.hit_count must be a non-negative integer")
+            if event.get("empty") is not (event.get("hit_count") == 0):
+                errors.append(f"{prefix}.empty must be true exactly when hit_count is 0")
+        elif kind == "tool.call":
+            tool_calls += 1
+            if not event.get("tool_name"):
+                errors.append(f"{prefix}.tool_name is required")
+            if "L3" in levels:
+                if not isinstance(event.get("side_effect"), bool):
+                    errors.append(f"{prefix}.side_effect must be a boolean at L3")
+                if event.get("side_effect") is True:
+                    expected = action_id(
+                        str(tape.get("run_id")),
+                        str(event.get("tool_name")),
+                        event.get("arguments"),
+                    )
+                    if event.get("action_id") != expected:
+                        errors.append(f"{prefix}.action_id does not match the canonical action digest")
+                    attempt = event.get("attempt")
+                    previous = attempts.get(str(event.get("action_id")), 0)
+                    if attempt != previous + 1:
+                        errors.append(f"{prefix}.attempt must be {previous + 1} for this action_id")
+                    attempts[str(event.get("action_id"))] = previous + 1
+                    if event.get("status") == "error" and _looks_like_timeout(event):
+                        errors.append(
+                            f"{prefix} records a timeout as error; a timeout after send must be unknown"
+                        )
+        elif kind == "eval.judge":
+            if event.get("parse_status") not in {"ok", "error"}:
+                errors.append(f"{prefix}.parse_status must be ok or error")
+            if event.get("parse_status") == "error" and "score" in event:
+                errors.append(f"{prefix} must not include a score when parse_status is error")
+            if content_on and "raw_output" not in event:
+                errors.append(f"{prefix}.raw_output is required when content is captured")
+
+    if "L2" in levels:
+        totals = tape.get("totals")
+        if not isinstance(totals, dict):
+            errors.append("totals is required at L2")
+        else:
+            if totals.get("model_calls") != model_calls:
+                errors.append("totals.model_calls does not match model.call events")
+            if totals.get("tool_calls") != tool_calls:
+                errors.append("totals.tool_calls does not match tool.call events")
+            if totals.get("input_tokens") != input_tokens:
+                errors.append("totals.input_tokens does not match model.call usage")
+            if totals.get("output_tokens") != output_tokens:
+                errors.append("totals.output_tokens does not match model.call usage")
+            if totals.get("cache_read_input_tokens") != cache_read:
+                errors.append("totals.cache_read_input_tokens does not match model.call usage")
+            cost = totals.get("cost")
+            if not isinstance(cost, dict):
+                errors.append("totals.cost is required at L2")
+            else:
+                if bool(cost.get("complete")) != cost_complete:
+                    errors.append("totals.cost.complete does not match known model-call costs")
+                if cost_complete and abs(float(cost.get("amount") or 0) - known_cost) > 1e-9:
+                    errors.append("totals.cost.amount does not match the sum of model-call costs")
+
+    if "L3" in levels and "L2" not in levels:
+        errors.append("L3 requires L2")
+    if "L4" in levels:
+        if "L3" not in levels:
+            errors.append("L4 requires L3")
+        if not isinstance(tape.get("replay"), dict):
+            errors.append("replay is required at L4")
+
+    return errors
+
+
+def _looks_like_timeout(event: dict[str, Any]) -> bool:
+    error = event.get("error")
+    if not isinstance(error, dict):
+        return False
+    blob = f"{error.get('type', '')} {error.get('message', '')}".lower()
+    return "timeout" in blob or "timed out" in blob

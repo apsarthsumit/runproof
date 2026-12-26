@@ -1,0 +1,57 @@
+# Runproof
+
+> Portable record of one AI or agent run. Spec 0.1.0, draft, Apache-2.0.
+
+Read this file first if you are an agent. The normative document is spec/SPEC.md. If this summary and the specification disagree, the specification wins.
+
+## What to produce
+
+Write one JSON object, file extension `.runproof.json`, media type `application/vnd.runproof.tape+json`.
+
+Required top-level fields: spec, spec_version, run_id, created_at, producer, conformance, subject, events, privacy.
+
+- spec is `runproof-tape`
+- spec_version is `0.1.0`
+- run_id is a lowercase UUID
+- created_at is UTC, RFC 3339, ending in Z
+- events are ordered by seq, starting at 1
+- the first event is run.start
+- the last event is run.end
+
+## Conformance
+
+- L1 Record: schema and required events
+- L2 Account: token usage and a conversation cost total. L2 requires L1
+- L3 Once: side-effecting tools have a stable action id. A timeout after send is status unknown. L3 requires L2
+- L4 Replay: the tape can be replayed with recorded tool results. L4 requires L3
+
+## Rules that fail real runs
+
+- Record the messages actually sent, after pruning or compaction.
+- Record a retrieval that returned zero hits. Set empty to true.
+- Do not treat a timeout after a tool request was sent as a failure that is safe to retry.
+- A second attempt of the same action is a new event with the same action_id and a higher attempt number.
+- action_id is sha256 of the RFC 8785 canonical JSON of run_id, tool_name, and arguments.
+- Sum cost. If any model call has unknown cost, totals.cost.complete is false.
+- Do not add cache-read tokens on top of input tokens when the provider already counted them.
+- Do not capture prompts unless the operator opted in.
+- A failed judge parse is recorded as parse_status error, with no score.
+
+## Check
+
+```bash
+PYTHONPATH=src python -m runproof check spec/examples/minimal-chat.runproof.json
+PYTHONPATH=src python -m runproof check spec/examples/tool-timeout.runproof.json
+```
+
+The second command must succeed. `spec/examples/invalid-timeout-retry.runproof.json` must fail.
+
+## More
+
+- spec/SPEC.md
+- spec/schema/tape.schema.json
+- agent/discovery.json
+- agent/mcp-tools.json
+- skills/runproof/SKILL.md
+- docs/research/evidence.md
+- docs/research/standards.md

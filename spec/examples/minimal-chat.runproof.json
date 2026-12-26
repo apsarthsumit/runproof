@@ -1,0 +1,86 @@
+{
+  "spec": "runproof-tape",
+  "spec_version": "0.1.0",
+  "run_id": "0193f0a0-7c2a-7b11-8d44-2f6c1a9b0e10",
+  "created_at": "2026-12-26T12:40:00Z",
+  "producer": {
+    "name": "runproof-example",
+    "version": "0.1.0"
+  },
+  "conformance": ["L1", "L2"],
+  "subject": {
+    "kind": "chat",
+    "name": "support-reply",
+    "conversation_id": "conv_example_1"
+  },
+  "privacy": {
+    "content_captured": true,
+    "redactions": []
+  },
+  "events": [
+    {
+      "event_id": "0193f0a0-7c2a-7b11-8d44-2f6c1a9b0e11",
+      "seq": 1,
+      "type": "run.start",
+      "started_at": "2026-12-26T12:39:58Z",
+      "ended_at": "2026-12-26T12:39:58Z",
+      "status": "ok"
+    },
+    {
+      "event_id": "0193f0a0-7c2a-7b11-8d44-2f6c1a9b0e12",
+      "seq": 2,
+      "type": "model.call",
+      "started_at": "2026-12-26T12:39:58Z",
+      "ended_at": "2026-12-26T12:40:00Z",
+      "status": "ok",
+      "provider": "openai",
+      "request_model": "gpt-4.1-mini",
+      "operation": "chat",
+      "input_messages": [
+        {
+          "role": "user",
+          "content": "Summarize the refund policy in one sentence."
+        }
+      ],
+      "output_messages": [
+        {
+          "role": "assistant",
+          "content": "Refunds are available within 30 days of purchase."
+        }
+      ],
+      "usage": {
+        "input_tokens": 18,
+        "output_tokens": 12,
+        "cache_read_input_tokens": 0,
+        "cache_write_input_tokens": 0
+      },
+      "finish_reasons": ["stop"],
+      "cost": {
+        "currency": "USD",
+        "amount": 0.00002,
+        "source": "price_table"
+      }
+    },
+    {
+      "event_id": "0193f0a0-7c2a-7b11-8d44-2f6c1a9b0e13",
+      "seq": 3,
+      "type": "run.end",
+      "started_at": "2026-12-26T12:40:00Z",
+      "ended_at": "2026-12-26T12:40:00Z",
+      "status": "ok"
+    }
+  ],
+  "totals": {
+    "model_calls": 1,
+    "tool_calls": 0,
+    "input_tokens": 18,
+    "output_tokens": 12,
+    "cache_read_input_tokens": 0,
+    "token_accounting": "provider",
+    "cost": {
+      "currency": "USD",
+      "amount": 0.00002,
+      "complete": true
+    }
+  }
+}

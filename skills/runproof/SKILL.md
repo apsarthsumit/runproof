@@ -1,0 +1,21 @@
+# Runproof
+
+Use this skill when you need to record, check, or explain one AI or agent run.
+
+## Fetch
+
+1. Read `llms.txt`.
+2. Read `spec/SPEC.md` before emitting a tape.
+3. Validate with `PYTHONPATH=src python -m runproof check <file>`.
+
+## Rules
+
+- Record the messages actually sent to the model, after pruning or compaction.
+- Record an empty retrieval. Do not omit it.
+- If a side-effecting tool request was sent and the outcome is unknown, set `status` to `unknown`. Do not retry it as if it failed.
+- Sum cost across model calls. If any call has unknown cost, set `totals.cost.complete` to false.
+- Do not capture prompt content unless the operator opted in.
+
+## Output
+
+Write a `.runproof.json` tape that conforms to spec 0.1.0, then run the checker and fix every error before treating the tape as evidence.

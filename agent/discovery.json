@@ -1,0 +1,23 @@
+{
+  "name": "Runproof",
+  "spec": "runproof-tape",
+  "spec_version": "0.1.0",
+  "status": "draft",
+  "summary": "A portable record of one AI or agent run: the messages actually sent, each tool attempt, unknown outcomes after timeout, and rolled-up cost.",
+  "language_of_reference_checker": "Python",
+  "license": "Apache-2.0",
+  "fetch_first": [
+    "llms.txt",
+    "spec/SPEC.md",
+    "spec/schema/tape.schema.json",
+    "agent/mcp-tools.json"
+  ],
+  "validate": "PYTHONPATH=src python -m runproof check spec/examples/minimal-chat.runproof.json",
+  "media_type": "application/vnd.runproof.tape+json",
+  "file_extension": ".runproof.json",
+  "do_not": [
+    "Do not treat a timeout after a tool request was sent as a failed call that is safe to retry.",
+    "Do not invent token usage for a cache hit.",
+    "Do not publish captured prompts unless the operator opted in."
+  ]
+}

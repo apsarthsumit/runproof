@@ -1,0 +1,44 @@
+{
+  "protocol": "mcp-tool-catalog",
+  "note": "Descriptions an agent host can expose. This file is a catalog, not a running MCP server.",
+  "tools": [
+    {
+      "name": "runproof_spec",
+      "description": "Return where to read the Runproof tape specification, schema, and examples. Use this before recording or judging an AI run.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "runproof_check",
+      "description": "Check a Runproof tape against spec 0.1.0. Input is the tape JSON. Returns ok or a list of conformance errors. A timeout after send must be status unknown.",
+      "inputSchema": {
+        "type": "object",
+        "required": ["tape"],
+        "properties": {
+          "tape": {
+            "type": "object",
+            "description": "A Runproof tape object"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "runproof_action_id",
+      "description": "Compute the L3 action id for a side-effecting tool call. Same run, tool name, and arguments must produce the same id on every retry.",
+      "inputSchema": {
+        "type": "object",
+        "required": ["run_id", "tool_name", "arguments"],
+        "properties": {
+          "run_id": { "type": "string" },
+          "tool_name": { "type": "string" },
+          "arguments": { "type": "object" }
+        },
+        "additionalProperties": false
+      }
+    }
+  ]
+}

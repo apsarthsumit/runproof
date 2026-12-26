@@ -1,0 +1,108 @@
+{
+  "spec": "runproof-tape",
+  "spec_version": "0.1.0",
+  "run_id": "0193f0a0-7c2a-7b11-8d44-2f6c1a9b0e20",
+  "created_at": "2026-12-26T12:45:00Z",
+  "producer": {
+    "name": "runproof-example",
+    "version": "0.1.0"
+  },
+  "conformance": ["L1", "L2", "L3"],
+  "subject": {
+    "kind": "agent",
+    "name": "mail-agent",
+    "agent_name": "mail-agent"
+  },
+  "privacy": {
+    "content_captured": true,
+    "redactions": []
+  },
+  "events": [
+    {
+      "event_id": "0193f0a0-7c2a-7b11-8d44-2f6c1a9b0e21",
+      "seq": 1,
+      "type": "run.start",
+      "started_at": "2026-12-26T12:44:50Z",
+      "ended_at": "2026-12-26T12:44:50Z",
+      "status": "ok"
+    },
+    {
+      "event_id": "0193f0a0-7c2a-7b11-8d44-2f6c1a9b0e22",
+      "seq": 2,
+      "type": "model.call",
+      "started_at": "2026-12-26T12:44:50Z",
+      "ended_at": "2026-12-26T12:44:52Z",
+      "status": "ok",
+      "provider": "ollama",
+      "request_model": "qwen3",
+      "operation": "chat",
+      "input_messages": [
+        { "role": "user", "content": "Email the receipt to a@example.com" }
+      ],
+      "output_messages": [
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "name": "send_email",
+              "arguments": { "to": "a@example.com" }
+            }
+          ]
+        }
+      ],
+      "usage": {
+        "input_tokens": 24,
+        "output_tokens": 16,
+        "cache_read_input_tokens": 0
+      },
+      "cost": {
+        "currency": "USD",
+        "amount": 0,
+        "source": "price_table"
+      }
+    },
+    {
+      "event_id": "0193f0a0-7c2a-7b11-8d44-2f6c1a9b0e23",
+      "seq": 3,
+      "type": "tool.call",
+      "started_at": "2026-12-26T12:44:52Z",
+      "ended_at": "2026-12-26T12:44:53Z",
+      "status": "unknown",
+      "parent_event_id": "0193f0a0-7c2a-7b11-8d44-2f6c1a9b0e22",
+      "tool_name": "send_email",
+      "tool_call_id": "call_1",
+      "arguments": { "to": "a@example.com" },
+      "side_effect": true,
+      "action_id": "sha256:f7fb7cbcc180c7e7895b4bc5bd2117a61b503e4f8e97f58223cfa171d87bfcd9",
+      "attempt": 1,
+      "executor": "client",
+      "error": {
+        "type": "timeout",
+        "message": "tool call timed out after send"
+      }
+    },
+    {
+      "event_id": "0193f0a0-7c2a-7b11-8d44-2f6c1a9b0e24",
+      "seq": 4,
+      "type": "run.end",
+      "started_at": "2026-12-26T12:44:53Z",
+      "ended_at": "2026-12-26T12:44:53Z",
+      "status": "unknown"
+    }
+  ],
+  "totals": {
+    "model_calls": 1,
+    "tool_calls": 1,
+    "input_tokens": 24,
+    "output_tokens": 16,
+    "cache_read_input_tokens": 0,
+    "token_accounting": "provider",
+    "cost": {
+      "currency": "USD",
+      "amount": 0,
+      "complete": true
+    }
+  }
+}
